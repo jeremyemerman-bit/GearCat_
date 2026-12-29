@@ -3,13 +3,63 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GearGrid — Item Catalog &amp; Inventory Builder</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="GearCat" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%234f46e5'/%3E%3Crect x='36' y='52' width='108' height='78' rx='18' fill='none' stroke='white' stroke-width='12'/%3E%3Ccircle cx='90' cy='91' r='22' fill='none' stroke='white' stroke-width='12'/%3E%3Crect x='66' y='34' width='48' height='18' rx='6' fill='white'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%234f46e5'/%3E%3Crect x='36' y='52' width='108' height='78' rx='18' fill='none' stroke='white' stroke-width='12'/%3E%3Ccircle cx='90' cy='91' r='22' fill='none' stroke='white' stroke-width='12'/%3E%3Crect x='66' y='34' width='48' height='18' rx='6' fill='white'/%3E%3C/svg%3E" />
+  <title>GearCat — Gear Catalog &amp; Inventory</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- ========================================================= -->
+  <!-- OVERLAY: PIN LOCK SCREEN                                   -->
+  <!-- ========================================================= -->
+  <div id="pin-lock-overlay" class="no-print hidden fixed inset-0 z-[100] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-xs w-full p-6 text-center space-y-5">
+      <div class="w-12 h-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center mx-auto shadow-sm">
+        <i data-lucide="shield-check" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">GearCat Locked</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Enter your PIN to view your catalog.</p>
+      </div>
+      <div class="space-y-2">
+        <input id="pin-unlock-input" type="password" inputmode="numeric" maxlength="8" placeholder="Enter PIN" class="w-full text-center text-xl tracking-[0.4em] font-mono px-4 py-3 border border-slate-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand-500/40" />
+        <p id="pin-unlock-error" class="hidden text-xs font-semibold text-rose-600">Incorrect PIN. Try again.</p>
+      </div>
+      <button id="btn-pin-unlock" class="w-full bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold py-2.5 rounded-xl transition">Unlock GearCat</button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: PIN LOCK & PRIVACY SETTINGS                         -->
+  <!-- ========================================================= -->
+  <div id="security-modal" class="no-print hidden fixed inset-0 z-[65] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2"><i data-lucide="lock" class="w-4 h-4 text-brand-600"></i> PIN Lock &amp; Privacy</h3>
+        <button id="btn-close-security" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">Your items, photos, serial numbers, and API key stay strictly in this device's browser storage. Add an optional PIN to lock the app screen whenever you open it.</p>
+      <div id="security-status-badge" class="text-xs font-semibold px-3 py-2 rounded-xl bg-slate-100 text-slate-700">PIN Lock: Off</div>
+      <div class="space-y-2.5">
+        <input id="sec-new-pin" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN (4–8 digits)" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+        <input id="sec-confirm-pin" type="password" inputmode="numeric" maxlength="8" placeholder="Confirm PIN" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+        <button id="btn-save-pin" class="w-full bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold py-2 rounded-xl transition">Save / Update PIN</button>
+      </div>
+      <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button id="btn-lock-now" class="hidden px-3 py-2 text-xs font-semibold bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition">Lock Now</button>
+        <button id="btn-remove-pin" class="hidden px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition ml-auto">Remove PIN</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     tailwind.config = {
       theme: {
@@ -93,7 +143,7 @@
           <i data-lucide="layout-grid" class="w-5 h-5"></i>
         </div>
         <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">GearGrid</h1>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">GearCat</h1>
           <p class="text-[11px] text-slate-500 hidden sm:block truncate">Catalog, Kit Builder &amp; Sheets Inventory</p>
         </div>
       </div>
@@ -123,7 +173,10 @@
           <span class="text-[10px] font-medium uppercase tracking-wider text-slate-400">Total Value</span>
           <span id="header-total-value" class="text-sm font-bold text-emerald-700 tabular-nums">$0.00</span>
         </div>
-        <button id="btn-open-add" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5">
+        <button id="btn-open-security" class="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition" title="PIN Lock &amp; Privacy">
+          <i data-lucide="lock" class="w-4 h-4"></i>
+        </button>
+                <button id="btn-open-add" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5">
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span class="hidden sm:inline">Add Item / Kit</span>
           <span class="sm:hidden">Add</span>
@@ -348,7 +401,11 @@
               <i data-lucide="image-plus" class="w-4 h-4"></i> Upload Photo
               <input id="scan-photo-input" type="file" accept="image/*" class="hidden" />
             </label>
-            <label class="cursor-pointer bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5">
+            <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="images" class="w-4 h-4"></i> Batch Upload
+              <input id="scan-batch-input" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+                        <label class="cursor-pointer bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5">
               <i data-lucide="video" class="w-4 h-4"></i> Upload Video
               <input id="scan-video-input" type="file" accept="video/*" class="hidden" />
             </label>
@@ -391,6 +448,29 @@
           </div>
           <div id="ai-scan-status" class="hidden text-xs font-medium"></div>
         </div>
+      </div>
+
+      <!-- Batch AI Photo Queue (shown during/after multi-photo upload) -->
+      <div id="batch-scan-panel" class="hidden bg-white border border-emerald-200 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="images" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 id="batch-scan-title" class="text-sm font-bold text-slate-900">Batch Processing Photos...</h3>
+              <p id="batch-scan-subtitle" class="text-[11px] text-slate-500">AI identifies each photo and creates cards automatically.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-batch-view-catalog" class="hidden px-3 py-1.5 text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg transition">View Created Cards</button>
+            <button id="btn-batch-close" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg" title="Dismiss"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+        <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div id="batch-progress-bar" class="h-full bg-emerald-600 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div id="batch-results-list" class="max-h-56 overflow-y-auto scrollbar-thin space-y-1.5 pr-1"></div>
       </div>
 
       <!-- Video Frame Scrubber (shown when video is uploaded) -->
@@ -545,6 +625,9 @@
             <button id="btn-print-inventory" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
               <i data-lucide="printer" class="w-4 h-4"></i> Print / PDF
             </button>
+            <button id="btn-print-labels" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="tag" class="w-4 h-4"></i> Print Case Labels
+            </button>
           </div>
         </div>
 
@@ -566,6 +649,9 @@
               <label class="block text-[11px] font-bold text-slate-700">1-Tap Auto-Sync Web App URL (Apps Script)</label>
               <div class="flex gap-2">
                 <input id="sheets-webhook-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+              </div>
+              <div class="flex gap-2">
+                <input id="sheets-secret-input" type="password" placeholder="Optional Sync Passcode (matches Apps Script)" class="flex-1 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
                 <button id="btn-save-webhook-url" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">Save</button>
               </div>
               <div id="sync-status-line" class="text-[11px] text-slate-500">Not synced yet — paste your Web App URL once to enable 1-tap sync.</div>
@@ -747,6 +833,10 @@
             <label class="block text-xs font-semibold text-slate-700 mb-1">Purchase Date</label>
             <input id="f-date" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
           </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Warranty Expiry <span class="text-slate-400 font-normal">(optional)</span></label>
+            <input id="f-warranty" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
           <div class="sm:col-span-2">
             <label class="block text-xs font-semibold text-slate-700 mb-1">Source / Product URL</label>
             <input id="f-url" type="url" placeholder="https://..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
@@ -764,6 +854,22 @@
                 </label>
                 <button type="button" id="btn-save-modal-photo" class="hidden px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition">Save to Photos</button>
                 <button type="button" id="btn-remove-photo" class="hidden px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition">Remove Photo</button>
+              </div>
+            </div>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Receipt / Invoice Photo <span class="text-slate-400 font-normal">(optional)</span></label>
+            <div class="flex items-center gap-3">
+              <div id="f-receipt-preview" class="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center text-slate-400 shrink-0">
+                <i data-lucide="receipt" class="w-6 h-6"></i>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <label class="cursor-pointer px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl transition">
+                  Upload Receipt
+                  <input id="f-receipt-input" type="file" accept="image/*" capture="environment" class="hidden" />
+                </label>
+                <button type="button" id="btn-save-receipt-photo" class="hidden px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition">Save Receipt</button>
+                <button type="button" id="btn-remove-receipt" class="hidden px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition">Remove</button>
               </div>
             </div>
           </div>
@@ -806,6 +912,43 @@
   </div>
 
   <!-- ========================================================= -->
+  <!-- ========================================================= -->
+  <!-- MODAL: MOVE SINGLE ITEM INTO EXISTING KIT                  -->
+  <!-- ========================================================= -->
+  <div id="move-kit-modal" class="no-print hidden fixed inset-0 z-[65] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Move Item Into Kit</h3>
+        <button id="btn-close-move-kit" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p id="move-kit-item-label" class="text-xs text-slate-600"></p>
+      <select id="move-kit-select" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50"></select>
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-move-kit" class="px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl">Cancel</button>
+        <button id="btn-confirm-move-kit" class="px-4 py-2 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-xl">Move Into Kit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: PRINTABLE CASE / GEAR LABELS                        -->
+  <!-- ========================================================= -->
+  <div id="labels-modal" class="hidden fixed inset-0 z-[75] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="no-print px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Printable Case &amp; Gear Labels</h3>
+          <p class="text-xs text-slate-500">Clean stickers for Pelican cases, camera bags, and bins.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-do-print-labels" class="px-3.5 py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl flex items-center gap-1.5"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Sheet</button>
+          <button id="btn-close-labels" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+      </div>
+      <div id="labels-print-grid" class="flex-1 overflow-y-auto p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </div>
+  </div>
+
   <!-- MODAL: CONFIRMATION DIALOG (No native alert/confirm)       -->
   <!-- ========================================================= -->
   <div id="confirm-modal" class="no-print hidden fixed inset-0 z-[70] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1102,6 +1245,7 @@
     // =========================================================================
     const STORAGE_KEY = 'geargrid_v1_state';
     const AI_KEY_STORAGE = 'geargrid_gemini_key';
+    const PIN_STORAGE_KEY = 'geargrid_pin_hash';
 
     let state = {
       items: [],
@@ -1109,6 +1253,7 @@
       linkedSheetUrl: 'https://docs.google.com/spreadsheets/d/1fzj2B3yOJUFt0X2mIpS-pEgjvaZbKNv_M8fPdfBumwo/edit',
       customDepartments: [],
       syncWebhookUrl: '',
+      syncPasscode: '',
       lastSyncedAt: '',
       bannerDismissed: false,
       activeTab: 'catalog',
@@ -1128,6 +1273,7 @@
     let modalState = {
       type: 'single',
       photo: null,
+      receiptPhoto: null,
       accessories: []
     };
 
@@ -1145,6 +1291,7 @@
           state.linkedSheetUrl = parsed.linkedSheetUrl || '';
           state.customDepartments = Array.isArray(parsed.customDepartments) ? parsed.customDepartments : [];
           state.syncWebhookUrl = parsed.syncWebhookUrl || '';
+          state.syncPasscode = parsed.syncPasscode || '';
           state.lastSyncedAt = parsed.lastSyncedAt || '';
           state.bannerDismissed = Boolean(parsed.bannerDismissed);
         } else {
@@ -1168,6 +1315,7 @@
           linkedSheetUrl: state.linkedSheetUrl,
           customDepartments: state.customDepartments,
           syncWebhookUrl: state.syncWebhookUrl,
+          syncPasscode: state.syncPasscode,
           lastSyncedAt: state.lastSyncedAt,
           bannerDismissed: state.bannerDismissed
         }));
@@ -1386,6 +1534,33 @@
       return map[cat] || { icon: 'package', bg: 'bg-slate-100 text-slate-600' };
     }
 
+    function getWarrantyBadge(dateStr) {
+      if (!dateStr) return '';
+      const now = new Date();
+      const exp = new Date(dateStr + 'T23:59:59');
+      const days = Math.ceil((exp - now) / (1000 * 60 * 60 * 24));
+      if (days < 0) return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Warranty Exp.</span>`;
+      if (days <= 60) return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">Warranty ${days}d</span>`;
+      return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Warr. ${dateStr.slice(0, 7)}</span>`;
+    }
+
+    function updateModalReceiptUI() {
+      const preview = document.getElementById('f-receipt-preview');
+      const btnRem = document.getElementById('btn-remove-receipt');
+      const btnSave = document.getElementById('btn-save-receipt-photo');
+      if (!preview) return;
+      if (modalState.receiptPhoto) {
+        preview.innerHTML = `<img src="${modalState.receiptPhoto}" class="w-full h-full object-cover" />`;
+        btnRem.classList.remove('hidden');
+        btnSave.classList.remove('hidden');
+      } else {
+        preview.innerHTML = '<i data-lucide="receipt" class="w-6 h-6"></i>';
+        btnRem.classList.add('hidden');
+        btnSave.classList.add('hidden');
+        lucide.createIcons();
+      }
+    }
+
     function getConditionClass(cond) {
       const map = {
         'New': 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -1424,9 +1599,9 @@
     }
 
     // Save captured/uploaded photo to device (uses mobile Share Sheet -> Save Image when available, else downloads JPG)
-    async function savePhotoToDevice(dataUrl, baseName = 'geargrid-photo') {
+    async function savePhotoToDevice(dataUrl, baseName = 'gearcat-photo') {
       if (!dataUrl) return;
-      const safeName = (String(baseName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'geargrid-photo') + '.jpg';
+      const safeName = (String(baseName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'gearcat-photo') + '.jpg';
       try {
         const res = await fetch(dataUrl);
         const blob = await res.blob();
@@ -1529,6 +1704,8 @@
       const wh = document.getElementById('sheets-webhook-input');
       const st = document.getElementById('sync-status-line');
       if (wh) wh.value = state.syncWebhookUrl || '';
+      const sec = document.getElementById('sheets-secret-input');
+      if (sec) sec.value = state.syncPasscode || '';
       if (st) {
         if (state.lastSyncedAt) {
           st.textContent = `Last synced: ${new Date(state.lastSyncedAt).toLocaleString()}`;
@@ -1708,7 +1885,10 @@
                         ${am.length > 0 ? `<span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-semibold text-[10px]">Incomplete</span>` : ''}
                       </div>
                     </div>
-                    <div class="font-semibold text-slate-700 tabular-nums shrink-0">${acc.estValue > 0 ? fmtMoney(acc.estValue * (acc.qty || 1)) : '<span class="text-amber-700">$?</span>'}</div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="font-semibold text-slate-700 tabular-nums">${acc.estValue > 0 ? fmtMoney(acc.estValue * (acc.qty || 1)) : '<span class="text-amber-700">$?</span>'}</span>
+                      <button data-action="pop-out-acc" data-id="${item.id}" data-acc-id="${acc.id}" class="p-1 text-slate-400 hover:text-brand-700 hover:bg-white rounded transition" title="Pop out into standalone card"><i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i></button>
+                    </div>
                   </div>
                 `;
               }).join('')}
@@ -1752,7 +1932,11 @@
 
             <!-- Condition & Value -->
             <div class="mt-3 flex items-center justify-between gap-2">
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getConditionClass(item.condition)}">${escapeHtml(item.condition || 'Good')}</span>
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getConditionClass(item.condition)}">${escapeHtml(item.condition || 'Good')}</span>
+                ${getWarrantyBadge(item.warrantyExpiry)}
+                ${item.receiptPhoto ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600" title="Receipt attached">Receipt</span>` : ''}
+              </div>
               <div class="text-right">
                 <div class="text-[10px] uppercase tracking-wider text-slate-400">${isKit ? 'Combined Kit Value' : `Est. Value (Qty ${item.qty || 1})`}</div>
                 <div class="text-base font-extrabold text-emerald-700 tabular-nums leading-tight">${fmtMoney(totalVal)}</div>
@@ -1767,7 +1951,7 @@
                 <i data-lucide="search" class="w-3.5 h-3.5"></i> Price Lookup
               </a>
               <div class="flex items-center gap-1">
-                ${!isKit ? `<button data-action="to-kit" data-id="${item.id}" class="p-1.5 text-slate-400 hover:text-brand-700 hover:bg-brand-50 rounded-lg transition" title="Convert to Multi-Item Kit"><i data-lucide="boxes" class="w-4 h-4"></i></button>` : ''}
+                ${!isKit ? `<button data-action="move-to-kit" data-id="${item.id}" class="p-1.5 text-slate-400 hover:text-brand-700 hover:bg-brand-50 rounded-lg transition" title="Move into Existing Kit"><i data-lucide="folder-input" class="w-4 h-4"></i></button><button data-action="to-kit" data-id="${item.id}" class="p-1.5 text-slate-400 hover:text-brand-700 hover:bg-brand-50 rounded-lg transition" title="Convert to Multi-Item Kit"><i data-lucide="boxes" class="w-4 h-4"></i></button>` : ''}
                 ${item.photo ? `<button data-action="save-photo" data-id="${item.id}" class="p-1.5 text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition" title="Save photo to device / Photos"><i data-lucide="download" class="w-4 h-4"></i></button>` : ''}
                 <button data-action="duplicate" data-id="${item.id}" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition" title="Duplicate"><i data-lucide="copy" class="w-4 h-4"></i></button>
                 <button data-action="edit" data-id="${item.id}" class="px-2.5 py-1 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition flex items-center gap-1">
@@ -1949,6 +2133,221 @@
 
       try { videoEl.currentTime = prevTime; } catch (e) {}
       return frames;
+    }
+
+    async function analyzePhotoDataUrlWithAI(dataUrl, key) {
+      const cleanKey = key.replace(/[\s"']+/g, '');
+      const base64Data = dataUrl.split(',')[1];
+      const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+      const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+
+      const promptText = `You are a gear inventory cataloging AI. Inspect this photo carefully and identify every distinct item and attached accessory (camera body, monitor, top handle, cage, battery, lens, audio gear, computer, appliance, furniture).
+
+Return ONLY a valid JSON object (no markdown fences) with this exact structure:
+{
+  "suggestedMode": "kit" or "single",
+  "suggestedKitTitle": "concise title if multiple items form a rig/kit, else empty string",
+  "items": [
+    {
+      "name": "Full product name",
+      "brand": "Manufacturer",
+      "model": "Model or SKU if identifiable, else empty string",
+      "serialNumber": "Exact serial number ONLY if clearly readable in image, else empty string",
+      "category": "One of: Camera & Cinema, Electronics, Audio, Furniture, Appliances, Gaming, Tools & Gear, Other",
+      "condition": "One of: New, Like New, Good, Fair, Needs Repair",
+      "estValue": 0,
+      "notes": "Short helpful spec or placement note",
+      "isMainBody": true
+    }
+  ]
+}`;
+
+      const requestBody = JSON.stringify({
+        contents: [{ parts: [{ text: promptText }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      });
+
+      let modelOrder = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'];
+      try {
+        const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
+        if (listResp.ok) {
+          const listData = await listResp.json();
+          const badPattern = /live|audio|tts|embed|imagen|veo|robotics|computer-use|aqa|bisect|custom/i;
+          const validModels = (listData.models || [])
+            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+            .map(m => m.name.replace(/^models\//, ''))
+            .filter(n => !badPattern.test(n));
+          const flashModels = validModels.filter(n => /flash/i.test(n));
+          const preferred = [...new Set([...modelOrder.filter(m => validModels.includes(m)), ...flashModels, ...validModels])];
+          if (preferred.length > 0) modelOrder = preferred.slice(0, 5);
+        }
+      } catch (e) {}
+
+      let resp = null;
+      let lastErr = '';
+      for (const model of modelOrder) {
+        resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: requestBody
+        });
+        if (resp.ok) break;
+        const ej = await resp.json().catch(() => ({}));
+        lastErr = ej?.error?.message || `HTTP ${resp.status}`;
+        if (resp.status !== 404 && resp.status !== 400) break;
+      }
+      if (!resp || !resp.ok) throw new Error(lastErr || 'AI scan request failed');
+      const data = await resp.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const match = text.match(/\{[\s\S]*\}/);
+      if (!match) throw new Error('Could not parse AI JSON response');
+      return JSON.parse(match[0]);
+    }
+
+    async function processBatchPhotos(files) {
+      const key = document.getElementById('ai-api-key').value.trim();
+      const panel = document.getElementById('batch-scan-panel');
+      const titleEl = document.getElementById('batch-scan-title');
+      const subEl = document.getElementById('batch-scan-subtitle');
+      const bar = document.getElementById('batch-progress-bar');
+      const list = document.getElementById('batch-results-list');
+      const viewBtn = document.getElementById('btn-batch-view-catalog');
+
+      if (!key) {
+        showToast('Add & save your Gemini API key first to use Batch Upload.', 'amber');
+        document.getElementById('ai-api-key').focus();
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      viewBtn.classList.add('hidden');
+      list.innerHTML = '';
+      bar.style.width = '0%';
+      const total = files.length;
+      let createdCards = 0;
+      let failedCount = 0;
+
+      for (let i = 0; i < total; i++) {
+        const file = files[i];
+        titleEl.textContent = `Scanning photo ${i + 1} of ${total}...`;
+        subEl.textContent = file.name;
+        const rowEl = document.createElement('div');
+        rowEl.className = 'flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-slate-50 border border-slate-200';
+        rowEl.innerHTML = `<span class="truncate font-medium text-slate-700">${escapeHtml(file.name)}</span><span class="text-brand-700 font-semibold shrink-0">Analyzing...</span>`;
+        list.appendChild(rowEl);
+        list.scrollTop = list.scrollHeight;
+
+        try {
+          const dataUrl = await readAndCompressImage(file, 960, 0.78);
+          const parsed = await analyzePhotoDataUrlWithAI(dataUrl, key);
+          const found = Array.isArray(parsed.items) ? parsed.items : [];
+          if (found.length === 0) throw new Error('No recognizable item found');
+
+          found.sort((a, b) => (b.isMainBody ? 1 : 0) - (a.isMainBody ? 1 : 0));
+
+          const enrich = f => {
+            let name = f.name || 'Detected Item';
+            let brand = f.brand || '';
+            let model = f.model || '';
+            let estValue = Number(f.estValue) || 0;
+            let category = f.category || 'Other';
+            const q = (name + ' ' + model).toLowerCase();
+            const ref = REFERENCE_CATALOG.find(r => (r.model && q.includes(r.model.toLowerCase())) || (r.name && q.includes(r.name.toLowerCase().slice(0, 14))));
+            if (ref) {
+              if (!brand) brand = ref.brand;
+              if (!model) model = ref.model;
+              if (!estValue) estValue = ref.estValue;
+              category = ref.category;
+            }
+            return {
+              name, brand, model,
+              serialNumber: f.serialNumber || '',
+              category,
+              condition: f.condition || 'Good',
+              estValue,
+              notes: f.notes || 'Auto-created via Batch Photo Scan'
+            };
+          };
+
+          const itemsNorm = found.map(enrich);
+
+          if (parsed.suggestedMode === 'kit' && itemsNorm.length > 1) {
+            const [first, ...rest] = itemsNorm;
+            const kitName = parsed.suggestedKitTitle || (first.name + ' Kit');
+            const newId = uid('kit');
+            state.items.unshift({
+              id: newId,
+              type: 'kit',
+              name: kitName,
+              brand: first.brand,
+              model: first.model,
+              serialNumber: first.serialNumber,
+              category: first.category,
+              location: '',
+              condition: first.condition,
+              purchasePrice: first.estValue,
+              estValue: first.estValue,
+              qty: 1,
+              purchaseDate: '',
+              url: '',
+              notes: first.notes,
+              photo: dataUrl,
+              updatedAt: Date.now(),
+              accessories: rest.map(r => ({
+                id: uid('acc'), name: r.name, brand: r.brand, model: r.model,
+                serialNumber: r.serialNumber, estValue: r.estValue, qty: 1,
+                condition: r.condition, notes: r.notes
+              }))
+            });
+            state.expandedKits.add(newId);
+            createdCards++;
+            rowEl.className = 'flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200';
+            rowEl.innerHTML = `<span class="truncate font-semibold text-emerald-900">Kit: ${escapeHtml(kitName)} (${rest.length} acc.)</span><span class="text-emerald-700 font-bold shrink-0">Added</span>`;
+          } else {
+            const first = itemsNorm[0];
+            state.items.unshift({
+              id: uid('item'),
+              type: 'single',
+              name: first.name,
+              brand: first.brand,
+              model: first.model,
+              serialNumber: first.serialNumber,
+              category: first.category,
+              location: '',
+              condition: first.condition,
+              purchasePrice: first.estValue,
+              estValue: first.estValue,
+              qty: 1,
+              purchaseDate: '',
+              url: '',
+              notes: first.notes,
+              photo: dataUrl,
+              updatedAt: Date.now(),
+              accessories: []
+            });
+            createdCards++;
+            rowEl.className = 'flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200';
+            rowEl.innerHTML = `<span class="truncate font-semibold text-emerald-900">${escapeHtml(first.name)}${first.serialNumber ? ' · S/N ' + escapeHtml(first.serialNumber) : ''}</span><span class="text-emerald-700 font-bold shrink-0">Added</span>`;
+          }
+
+          saveState();
+          renderKPIs();
+        } catch (err) {
+          failedCount++;
+          rowEl.className = 'flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-rose-50 border border-rose-200';
+          rowEl.innerHTML = `<span class="truncate font-medium text-rose-800">${escapeHtml(file.name)}</span><span class="text-rose-700 font-semibold shrink-0">${escapeHtml(err.message)}</span>`;
+        }
+
+        bar.style.width = Math.round(((i + 1) / total) * 100) + '%';
+        if (i < total - 1) await new Promise(r => setTimeout(r, 450));
+      }
+
+      renderAll();
+      titleEl.textContent = `Batch complete — ${createdCards} card(s) created`;
+      subEl.textContent = failedCount > 0 ? `${failedCount} photo(s) failed — check Missing Info to fill any remaining serial numbers.` : 'All photos scanned and added straight to your Catalog Grid!';
+      viewBtn.classList.remove('hidden');
+      showToast(`Batch done! Created ${createdCards} card(s).`, 'emerald');
+      lucide.createIcons();
     }
 
     async function readSerialFromPhotoFile(file) {
@@ -2450,6 +2849,7 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
       document.getElementById('f-value').value = item && item.estValue ? item.estValue : '';
       document.getElementById('f-qty').value = item ? (item.qty || 1) : 1;
       document.getElementById('f-date').value = item ? (item.purchaseDate || '') : '';
+      document.getElementById('f-warranty').value = item ? (item.warrantyExpiry || '') : '';
       document.getElementById('f-url').value = item ? (item.url || '') : '';
       document.getElementById('f-notes').value = item ? (item.notes || '') : '';
       document.getElementById('f-lookup-input').value = '';
@@ -2458,11 +2858,13 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
 
       modalState.type = forceType || (item ? item.type : 'single');
       modalState.photo = item ? (item.photo || null) : null;
+      modalState.receiptPhoto = item ? (item.receiptPhoto || null) : null;
       modalState.accessories = item && Array.isArray(item.accessories) ? cloneObj(item.accessories) : [];
 
       document.getElementById('btn-delete-item').classList.toggle('hidden', !isEdit);
       updateModalTypeUI();
       updateModalPhotoUI();
+      updateModalReceiptUI();
       updateModalLiveSearchLinks();
       renderModalAccessories();
 
@@ -2654,6 +3056,50 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
         const action = btn.dataset.action;
         const id = btn.dataset.id;
         if (action === 'edit') openItemModal(id);
+        if (action === 'move-to-kit') {
+          const item = state.items.find(i => i.id === id);
+          const kits = state.items.filter(i => i.type === 'kit' && i.id !== id);
+          if (!item) return;
+          if (kits.length === 0) { showToast('Create a Multi-Item Kit first, then move items into it.', 'amber'); return; }
+          document.getElementById('move-kit-item-label').textContent = `Move "${item.name}" into which kit?`;
+          document.getElementById('move-kit-select').innerHTML = kits.map(k => `<option value="${k.id}">${escapeHtml(k.name)} (${k.accessories.length} acc.)</option>`).join('');
+          document.getElementById('move-kit-modal').dataset.itemId = id;
+          document.getElementById('move-kit-modal').classList.remove('hidden');
+        }
+        if (action === 'pop-out-acc') {
+          const kit = state.items.find(i => i.id === id);
+          const accId = btn.dataset.accId;
+          if (!kit || !Array.isArray(kit.accessories)) return;
+          const acc = kit.accessories.find(a => a.id === accId);
+          if (!acc) return;
+          kit.accessories = kit.accessories.filter(a => a.id !== accId);
+          kit.updatedAt = Date.now();
+          state.items.unshift({
+            id: uid('item'),
+            type: 'single',
+            name: acc.name,
+            brand: acc.brand || '',
+            model: acc.model || '',
+            serialNumber: acc.serialNumber || '',
+            category: kit.category || 'Other',
+            location: kit.location || '',
+            condition: acc.condition || 'Good',
+            purchasePrice: Number(acc.estValue) || 0,
+            estValue: Number(acc.estValue) || 0,
+            qty: Number(acc.qty) || 1,
+            purchaseDate: '',
+            warrantyExpiry: '',
+            url: '',
+            notes: acc.notes || `Removed from ${kit.name}`,
+            photo: null,
+            receiptPhoto: null,
+            updatedAt: Date.now(),
+            accessories: []
+          });
+          saveState();
+          renderAll();
+          showToast(`Popped "${acc.name}" out into its own standalone card.`, 'emerald');
+        }
         if (action === 'toggle-kit') {
           state.expandedKits.has(id) ? state.expandedKits.delete(id) : state.expandedKits.add(id);
           renderCatalog();
@@ -2807,7 +3253,7 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
         e.target.value = '';
       });
       document.getElementById('btn-save-modal-photo').addEventListener('click', () => {
-        if (modalState.photo) savePhotoToDevice(modalState.photo, document.getElementById('f-name').value.trim() || 'geargrid-item');
+        if (modalState.photo) savePhotoToDevice(modalState.photo, document.getElementById('f-name').value.trim() || 'gearcat-item');
       });
       document.getElementById('btn-remove-photo').addEventListener('click', () => {
         modalState.photo = null;
@@ -2882,9 +3328,11 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
           estValue: parseFloat(document.getElementById('f-value').value) || 0,
           qty: Math.max(1, parseInt(document.getElementById('f-qty').value, 10) || 1),
           purchaseDate: document.getElementById('f-date').value,
+          warrantyExpiry: document.getElementById('f-warranty').value,
           url: document.getElementById('f-url').value.trim(),
           notes: document.getElementById('f-notes').value.trim(),
           photo: modalState.photo,
+          receiptPhoto: modalState.receiptPhoto,
           updatedAt: Date.now(),
           accessories: modalState.type === 'kit' ? modalState.accessories.filter(a => a.name.trim()) : []
         };
@@ -2935,7 +3383,7 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
         const url = await readAndCompressImage(file, 1000, 0.8);
         loadScanImage(url);
         if (document.getElementById('auto-save-photos').checked) {
-          savePhotoToDevice(url, 'geargrid-scan-' + new Date().toISOString().slice(0, 10));
+          savePhotoToDevice(url, 'gearcat-scan-' + new Date().toISOString().slice(0, 10));
         }
         if (document.getElementById('ai-auto-scan').checked && document.getElementById('ai-api-key').value.trim()) {
           runAiVisionScan([url]);
@@ -2943,6 +3391,20 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
           showToast('Photo loaded — click "AI Scan Photo / Frame" or click items to tag manually.', 'emerald');
         }
         e.target.value = '';
+      });
+
+      document.getElementById('scan-batch-input').addEventListener('change', async e => {
+        const files = Array.from(e.target.files || []);
+        e.target.value = '';
+        if (files.length === 0) return;
+        await processBatchPhotos(files);
+      });
+      document.getElementById('btn-batch-close').addEventListener('click', () => {
+        document.getElementById('batch-scan-panel').classList.add('hidden');
+      });
+      document.getElementById('btn-batch-view-catalog').addEventListener('click', () => {
+        switchTab('catalog');
+        renderCatalog();
       });
 
       document.getElementById('scan-video-input').addEventListener('change', e => {
@@ -3255,7 +3717,7 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = (document.getElementById('inv-title').value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'geargrid-inventory') + '.csv';
+        a.download = (document.getElementById('inv-title').value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'gearcat-inventory') + '.csv';
         a.click();
         showToast('CSV downloaded — import into Google Sheets via File → Import → Upload.', 'emerald');
       });
@@ -3285,9 +3747,86 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
 
       document.getElementById('btn-print-inventory').addEventListener('click', () => window.print());
 
+      // Move Item Into Kit Modal
+      document.getElementById('btn-close-move-kit').addEventListener('click', () => document.getElementById('move-kit-modal').classList.add('hidden'));
+      document.getElementById('btn-cancel-move-kit').addEventListener('click', () => document.getElementById('move-kit-modal').classList.add('hidden'));
+      document.getElementById('btn-confirm-move-kit').addEventListener('click', () => {
+        const itemId = document.getElementById('move-kit-modal').dataset.itemId;
+        const kitId = document.getElementById('move-kit-select').value;
+        const item = state.items.find(i => i.id === itemId);
+        const kit = state.items.find(i => i.id === kitId);
+        if (!item || !kit) return;
+        kit.accessories = kit.accessories || [];
+        kit.accessories.push({
+          id: uid('acc'),
+          name: item.name,
+          brand: item.brand || '',
+          model: item.model || '',
+          serialNumber: item.serialNumber || '',
+          estValue: Number(item.estValue) || 0,
+          qty: Number(item.qty) || 1,
+          condition: item.condition || 'Good',
+          notes: item.notes || 'Moved into kit from catalog'
+        });
+        kit.updatedAt = Date.now();
+        state.items = state.items.filter(i => i.id !== itemId);
+        state.selectedIds.delete(itemId);
+        state.expandedKits.add(kitId);
+        saveState();
+        renderAll();
+        document.getElementById('move-kit-modal').classList.add('hidden');
+        showToast(`Moved "${item.name}" into "${kit.name}".`, 'emerald');
+      });
+
+      // Receipt Photo Handlers
+      document.getElementById('f-receipt-input').addEventListener('change', async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          modalState.receiptPhoto = await readAndCompressImage(file, 900, 0.78);
+          updateModalReceiptUI();
+          showToast('Receipt photo attached.', 'emerald');
+        } catch {
+          showToast('Could not read receipt image.', 'rose');
+        }
+        e.target.value = '';
+      });
+      document.getElementById('btn-save-receipt-photo').addEventListener('click', () => {
+        if (modalState.receiptPhoto) savePhotoToDevice(modalState.receiptPhoto, (document.getElementById('f-name').value.trim() || 'gearcat') + '-receipt');
+      });
+      document.getElementById('btn-remove-receipt').addEventListener('click', () => {
+        modalState.receiptPhoto = null;
+        updateModalReceiptUI();
+      });
+
+      // Printable Case Labels Modal
+      document.getElementById('btn-print-labels').addEventListener('click', () => {
+        const grid = document.getElementById('labels-print-grid');
+        grid.innerHTML = state.items.map(it => `
+          <div class="border-2 border-slate-900 rounded-xl p-3.5 space-y-1.5 print-break-inside bg-white">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-300 pb-1">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">GearCat</span>
+              <span class="text-[10px] font-bold uppercase text-slate-500">${escapeHtml(it.category || 'Gear')}</span>
+            </div>
+            <div class="text-sm font-extrabold text-slate-900 leading-tight">${escapeHtml(it.name)}</div>
+            <div class="text-[11px] font-mono text-slate-700">S/N: ${escapeHtml(it.serialNumber || 'N/A')}</div>
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600 pt-1">
+              <span>${it.type === 'kit' ? `KIT · ${it.accessories.length} acc.` : `Qty: ${it.qty || 1}`}</span>
+              <span class="text-emerald-700">${fmtMoney(getItemTotalValue(it))}</span>
+            </div>
+          </div>
+        `).join('');
+        document.getElementById('labels-modal').classList.remove('hidden');
+        lucide.createIcons();
+      });
+      document.getElementById('btn-close-labels').addEventListener('click', () => document.getElementById('labels-modal').classList.add('hidden'));
+      document.getElementById('btn-do-print-labels').addEventListener('click', () => window.print());
+
       document.getElementById('btn-save-webhook-url').addEventListener('click', () => {
         const url = document.getElementById('sheets-webhook-input').value.trim();
+        const secret = document.getElementById('sheets-secret-input').value.trim();
         state.syncWebhookUrl = url;
+        state.syncPasscode = secret;
         saveState();
         renderLinkedSheetUI();
         showToast(url ? 'Auto-sync Web App URL saved!' : 'Cleared auto-sync URL.', 'emerald');
@@ -3306,8 +3845,14 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
           saveState();
         }
         const rows = getInventoryRows();
+        const secretVal = (document.getElementById('sheets-secret-input').value.trim() || state.syncPasscode || '').trim();
+        if (secretVal !== state.syncPasscode) {
+          state.syncPasscode = secretVal;
+          saveState();
+        }
         const payload = {
-          reportTitle: document.getElementById('inv-title').value.trim() || 'GearGrid Inventory',
+          secret: secretVal,
+          reportTitle: document.getElementById('inv-title').value.trim() || 'GearCat Inventory',
           syncedAt: new Date().toISOString(),
           headers: ['Row Type', 'Parent Kit', 'Item Name', 'Brand', 'Model', 'Serial Number', 'Category', 'Location', 'Condition', 'Qty', 'Unit Value', 'Total Value', 'Purchase Price', 'Missing Info', 'Source URL'],
           rows: rows.map(r => [
@@ -3367,7 +3912,7 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
         const blob = new Blob([JSON.stringify({ items: state.items, savedInventories: state.savedInventories, linkedSheetUrl: state.linkedSheetUrl }, null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'geargrid-backup.json';
+        a.download = 'gearcat-backup.json';
         a.click();
         showToast('Full JSON backup downloaded.', 'emerald');
       });
@@ -3396,11 +3941,99 @@ For estValue, provide a realistic current retail/market USD estimate as a plain 
       });
     }
 
+    async function hashPin(pin) {
+      try {
+        const enc = new TextEncoder().encode('geargrid::' + pin);
+        const buf = await crypto.subtle.digest('SHA-256', enc);
+        return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch {
+        return btoa('geargrid::' + pin);
+      }
+    }
+
+    function getSavedPinHash() {
+      try { return localStorage.getItem(PIN_STORAGE_KEY) || ''; } catch { return ''; }
+    }
+
+    function updateSecurityUI() {
+      const hasPin = Boolean(getSavedPinHash());
+      const badge = document.getElementById('security-status-badge');
+      const lockNow = document.getElementById('btn-lock-now');
+      const remPin = document.getElementById('btn-remove-pin');
+      if (badge) {
+        badge.textContent = hasPin ? 'PIN Lock: Enabled on this device' : 'PIN Lock: Off';
+        badge.className = hasPin ? 'text-xs font-semibold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-xs font-semibold px-3 py-2 rounded-xl bg-slate-100 text-slate-700';
+      }
+      if (lockNow) lockNow.classList.toggle('hidden', !hasPin);
+      if (remPin) remPin.classList.toggle('hidden', !hasPin);
+    }
+
+    function showLockScreen() {
+      if (!getSavedPinHash()) return;
+      document.getElementById('pin-unlock-input').value = '';
+      document.getElementById('pin-unlock-error').classList.add('hidden');
+      document.getElementById('pin-lock-overlay').classList.remove('hidden');
+      setTimeout(() => document.getElementById('pin-unlock-input').focus(), 50);
+      lucide.createIcons();
+    }
+
+    function initSecurityEvents() {
+      document.getElementById('btn-open-security').addEventListener('click', () => {
+        updateSecurityUI();
+        document.getElementById('sec-new-pin').value = '';
+        document.getElementById('sec-confirm-pin').value = '';
+        document.getElementById('security-modal').classList.remove('hidden');
+        lucide.createIcons();
+      });
+      document.getElementById('btn-close-security').addEventListener('click', () => {
+        document.getElementById('security-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-save-pin').addEventListener('click', async () => {
+        const p1 = document.getElementById('sec-new-pin').value.trim();
+        const p2 = document.getElementById('sec-confirm-pin').value.trim();
+        if (p1.length < 4 || p1.length > 8) { showToast('Use a 4 to 8 digit PIN.', 'amber'); return; }
+        if (p1 !== p2) { showToast('PINs do not match.', 'rose'); return; }
+        const h = await hashPin(p1);
+        try { localStorage.setItem(PIN_STORAGE_KEY, h); } catch {}
+        updateSecurityUI();
+        document.getElementById('security-modal').classList.add('hidden');
+        showToast('PIN Lock enabled on this device!', 'emerald');
+      });
+      document.getElementById('btn-lock-now').addEventListener('click', () => {
+        document.getElementById('security-modal').classList.add('hidden');
+        showLockScreen();
+      });
+      document.getElementById('btn-remove-pin').addEventListener('click', () => {
+        try { localStorage.removeItem(PIN_STORAGE_KEY); } catch {}
+        updateSecurityUI();
+        showToast('PIN Lock removed.', 'slate');
+      });
+      const tryUnlock = async () => {
+        const entered = document.getElementById('pin-unlock-input').value.trim();
+        const h = await hashPin(entered);
+        if (h === getSavedPinHash()) {
+          document.getElementById('pin-lock-overlay').classList.add('hidden');
+          document.getElementById('pin-unlock-error').classList.add('hidden');
+        } else {
+          document.getElementById('pin-unlock-error').classList.remove('hidden');
+          document.getElementById('pin-unlock-input').value = '';
+          document.getElementById('pin-unlock-input').focus();
+        }
+      };
+      document.getElementById('btn-pin-unlock').addEventListener('click', tryUnlock);
+      document.getElementById('pin-unlock-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') tryUnlock();
+      });
+    }
+
     // Boot
     loadState();
+    initSecurityEvents();
     initEvents();
     switchTab('catalog');
     renderAll();
+    updateSecurityUI();
+    if (getSavedPinHash()) showLockScreen();
   </script>
 </body>
 </html>
