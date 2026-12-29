@@ -1,0 +1,3406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GearGrid — Item Catalog &amp; Inventory Builder</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
+    .kit-stack {
+      position: relative;
+      z-index: 1;
+    }
+    .kit-stack::before {
+      content: '';
+      position: absolute;
+      inset: -4px 6px 4px 6px;
+      border-radius: 1rem;
+      background: #e0e7ff;
+      border: 1px solid #c7d2fe;
+      z-index: -1;
+    }
+    .kit-stack::after {
+      content: '';
+      position: absolute;
+      inset: -8px 12px 8px 12px;
+      border-radius: 1rem;
+      background: #eef2ff;
+      border: 1px solid #e0e7ff;
+      z-index: -2;
+    }
+    .pin-marker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+      transition: transform 0.15s ease;
+    }
+    .pin-marker:hover { transform: translate(-50%, -50%) scale(1.12); }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+      .print-only { display: block !important; }
+      .print-break-inside { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="no-print fixed bottom-4 right-4 z-[90] flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Top Navigation -->
+  <header class="no-print sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="layout-grid" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">GearGrid</h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block truncate">Catalog, Kit Builder &amp; Sheets Inventory</p>
+        </div>
+      </div>
+
+      <!-- Desktop Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl" id="desktop-nav">
+        <button data-tab="catalog" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="grid" class="w-4 h-4"></i> Catalog
+        </button>
+        <button data-tab="departments" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="folder-kanban" class="w-4 h-4"></i> Departments
+        </button>
+        <button data-tab="scan" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="scan-line" class="w-4 h-4"></i> Photo / Video Scan
+        </button>
+        <button data-tab="missing" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="alert-circle" class="w-4 h-4"></i> Missing Info
+          <span id="nav-missing-badge" class="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800">0</span>
+        </button>
+        <button data-tab="inventory" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="sheet" class="w-4 h-4"></i> Inventory &amp; Sheets
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="hidden lg:flex flex-col items-end mr-1">
+          <span class="text-[10px] font-medium uppercase tracking-wider text-slate-400">Total Value</span>
+          <span id="header-total-value" class="text-sm font-bold text-emerald-700 tabular-nums">$0.00</span>
+        </div>
+        <button id="btn-open-add" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Add Item / Kit</span>
+          <span class="sm:hidden">Add</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Tabs -->
+    <div class="md:hidden border-t border-slate-100 px-3 py-2 flex gap-1.5 overflow-x-auto scrollbar-thin">
+      <button data-tab="catalog" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1">
+        <i data-lucide="grid" class="w-3.5 h-3.5"></i> Catalog
+      </button>
+      <button data-tab="departments" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1">
+        <i data-lucide="folder-kanban" class="w-3.5 h-3.5"></i> Depts
+      </button>
+      <button data-tab="scan" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1">
+        <i data-lucide="scan-line" class="w-3.5 h-3.5"></i> Scan
+      </button>
+      <button data-tab="missing" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1">
+        <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Missing
+        <span id="nav-missing-badge-mobile" class="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">0</span>
+      </button>
+      <button data-tab="inventory" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1">
+        <i data-lucide="sheet" class="w-3.5 h-3.5"></i> Sheets
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- Sample Data Notice Banner -->
+    <div id="sample-banner" class="no-print mb-5 hidden bg-brand-50 border border-brand-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-2.5 text-sm text-brand-900">
+        <i data-lucide="sparkles" class="w-4 h-4 text-brand-600 mt-0.5 shrink-0"></i>
+        <div>
+          <span class="font-semibold">Starter catalog loaded</span> — includes a <strong>RED V-RAPTOR [X] Multi-Item Kit</strong> and single items with verified reference prices so you can test grouping, missing-info updates, and Google Sheets export right away.
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-clear-samples" class="text-xs font-semibold text-brand-700 hover:text-brand-900 bg-white border border-brand-200 px-3 py-1.5 rounded-lg transition">Clear All Items</button>
+        <button id="btn-dismiss-banner" class="p-1 text-brand-500 hover:text-brand-800 rounded-lg" title="Dismiss"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: CATALOG GRID                                        -->
+    <!-- ========================================================= -->
+    <section id="view-catalog" class="space-y-5">
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500">Catalog Cards</span>
+            <i data-lucide="layers" class="w-4 h-4 text-slate-400"></i>
+          </div>
+          <div id="kpi-total-cards" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0</div>
+          <div id="kpi-card-breakdown" class="text-xs text-slate-500 mt-0.5">0 single · 0 kits</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500">Total Tracked Units</span>
+            <i data-lucide="package" class="w-4 h-4 text-slate-400"></i>
+          </div>
+          <div id="kpi-total-units" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0</div>
+          <div id="kpi-accessory-count" class="text-xs text-slate-500 mt-0.5">0 rig accessories</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 cursor-pointer hover:border-amber-300 transition" id="kpi-missing-card">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500">Needs Info Update</span>
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <div id="kpi-missing-count" class="text-2xl font-bold text-amber-600 mt-1 tabular-nums">0</div>
+          <div class="text-xs text-amber-700 mt-0.5 font-medium">Click to fill missing fields →</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500">Combined Market Value</span>
+            <i data-lucide="dollar-sign" class="w-4 h-4 text-emerald-600"></i>
+          </div>
+          <div id="kpi-total-value" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">$0.00</div>
+          <div id="kpi-purchase-value" class="text-xs text-slate-500 mt-0.5">Paid: $0.00</div>
+        </div>
+      </div>
+
+      <!-- Filter & Control Toolbar -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div class="flex flex-col lg:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="filter-search" type="text" placeholder="Search items, kits, accessories, brand, model, or serial #..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filter-category" class="text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="all">All Categories</option>
+            </select>
+            <select id="filter-location" class="text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="all">All Locations</option>
+            </select>
+            <select id="filter-type" class="text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="all">Single + Kits</option>
+              <option value="single">Single Cards Only</option>
+              <option value="kit">Multi-Item Kits Only</option>
+            </select>
+            <select id="filter-sort" class="text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="updated">Recently Updated</option>
+              <option value="value_desc">Value: High → Low</option>
+              <option value="value_asc">Value: Low → High</option>
+              <option value="name_asc">Name: A → Z</option>
+              <option value="missing_first">Missing Info First</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="toggle-missing-only" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition flex items-center gap-1.5">
+              <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Missing Info Only
+            </button>
+            <button id="btn-add-kit-quick" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 transition flex items-center gap-1.5">
+              <i data-lucide="boxes" class="w-3.5 h-3.5"></i> New Multi-Item Kit
+            </button>
+            <span id="selection-count-pill" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-900 text-white flex items-center gap-2">
+              <span id="selection-count-text">0 selected</span>
+              <button id="btn-send-selected-inventory" class="underline hover:text-brand-200">Build Inventory</button>
+              <button id="btn-clear-selection" class="hover:text-slate-300" title="Clear selection"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+            <button id="view-btn-cards" class="px-2.5 py-1 rounded-md text-xs font-medium transition flex items-center gap-1">
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Cards
+            </button>
+            <button id="view-btn-table" class="px-2.5 py-1 rounded-md text-xs font-medium transition flex items-center gap-1">
+              <i data-lucide="table" class="w-3.5 h-3.5"></i> Grid Table
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cards Grid -->
+      <div id="catalog-cards-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 pt-1"></div>
+
+      <!-- Spreadsheet Grid Table -->
+      <div id="catalog-table-container" class="hidden bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto scrollbar-thin">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th class="py-3 px-3 w-10"><input type="checkbox" id="table-select-all" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" /></th>
+                <th class="py-3 px-3">Item / Rig Component</th>
+                <th class="py-3 px-3">Type</th>
+                <th class="py-3 px-3">Brand / Model</th>
+                <th class="py-3 px-3">Serial #</th>
+                <th class="py-3 px-3">Location</th>
+                <th class="py-3 px-3 text-right">Qty</th>
+                <th class="py-3 px-3 text-right">Total Value</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-table-body" class="divide-y divide-slate-100"></tbody>
+            <tfoot id="catalog-table-foot" class="bg-slate-50 border-t border-slate-200 font-semibold text-sm"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="catalog-empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="package-search" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-base font-semibold text-slate-900">No items match your view</h3>
+        <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">Add a standalone item, build a multi-item camera kit, or upload a photo/video frame to itemize your gear.</p>
+        <div class="mt-4 flex flex-wrap justify-center gap-2">
+          <button id="btn-empty-add" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition">Add Item or Kit</button>
+          <button id="btn-empty-reset" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium px-4 py-2 rounded-xl transition">Reset Filters</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 1B: DEPARTMENTS OF USE / CATEGORIES                    -->
+    <!-- ========================================================= -->
+    <section id="view-departments" class="hidden space-y-5">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Departments of Use</h2>
+          <p class="text-sm text-slate-500 mt-0.5">Browse and manage your gear grouped by department—see total value, unit counts, kit breakdowns, and missing info per area.</p>
+        </div>
+        <div class="flex gap-2 shrink-0">
+          <input id="new-dept-input" type="text" placeholder="Add custom dept (e.g., Lighting, Grip)" class="w-52 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          <button id="btn-add-dept" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Dept
+          </button>
+        </div>
+      </div>
+
+      <!-- Department Value Bar Chart -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5">
+        <h3 class="text-sm font-bold text-slate-900 mb-3">Value by Department of Use</h3>
+        <div class="relative h-64 w-full">
+          <canvas id="dept-bar-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Department Cards Grid -->
+      <div id="departments-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: PHOTO / VIDEO SCAN & ITEMIZER                       -->
+    <!-- ========================================================= -->
+    <section id="view-scan" class="hidden space-y-5">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Photo &amp; Video Gear Itemizer</h2>
+            <p class="text-sm text-slate-500 mt-0.5">Upload a photo or video frame to tag every item, accessory, and serial number you see — then turn the frame into single cards or one stacked Kit Card.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <label class="cursor-pointer bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="image-plus" class="w-4 h-4"></i> Upload Photo
+              <input id="scan-photo-input" type="file" accept="image/*" class="hidden" />
+            </label>
+            <label class="cursor-pointer bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="video" class="w-4 h-4"></i> Upload Video
+              <input id="scan-video-input" type="file" accept="video/*" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- AI Auto-Populate Bar -->
+        <div class="mt-4 bg-brand-50/70 border border-brand-200 rounded-xl p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center shrink-0">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-900 flex items-center gap-2">
+                  AI Vision Auto-Populate (Items, Prices &amp; Serial # OCR)
+                  <span id="ai-status-pill" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800">API Key Needed</span>
+                </div>
+                <p class="text-[11px] text-slate-600">Automatically identifies gear, attached accessories, brand, model, serial numbers, condition, and estimated value directly from photos &amp; videos.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                <input id="ai-auto-scan" type="checkbox" checked class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+                Auto-scan on upload
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                <input id="auto-save-photos" type="checkbox" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+                Save photos to device
+              </label>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="ai-api-key" type="password" placeholder="Paste your Gemini API key (AIza...) — stored locally in your browser only" class="flex-1 px-3 py-2 bg-white border border-brand-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+            <button id="btn-save-ai-key" class="px-3.5 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg hover:bg-slate-800 transition">Save Key</button>
+            <button id="btn-test-ai-key" class="px-3 py-2 bg-white border border-brand-300 text-brand-700 text-xs font-semibold rounded-lg hover:bg-brand-50 transition">Test Key</button>
+            <button id="btn-run-ai-scan" class="px-4 py-2 bg-brand-600 text-white text-xs font-semibold rounded-lg hover:bg-brand-700 transition flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Scan Photo / Frame
+            </button>
+          </div>
+          <div id="ai-scan-status" class="hidden text-xs font-medium"></div>
+        </div>
+      </div>
+
+      <!-- Video Frame Scrubber (shown when video is uploaded) -->
+      <div id="scan-video-box" class="hidden bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <i data-lucide="film" class="w-4 h-4 text-brand-600"></i>
+            Pause at any clear shot showing gear or serial numbers, then capture the frame
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-ai-scan-video" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Scan Entire Video (5 Keyframes)
+            </button>
+            <button id="btn-capture-frame" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i> Capture Current Frame
+            </button>
+          </div>
+        </div>
+        <video id="scan-video-player" controls playsinline class="w-full max-h-[380px] rounded-xl bg-slate-950"></video>
+      </div>
+
+      <!-- Pin Tagging Workspace -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 flex flex-col">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="crosshair" class="w-4 h-4 text-brand-600"></i>
+              Click image to place item pins
+            </h3>
+            <div class="flex items-center gap-2">
+              <button id="btn-clear-pins" class="text-xs text-slate-500 hover:text-rose-600 font-medium">Clear Pins</button>
+            </div>
+          </div>
+
+          <div id="scan-stage" class="relative flex-1 min-h-[300px] bg-slate-100 border border-dashed border-slate-300 rounded-xl overflow-hidden flex items-center justify-center select-none">
+            <div id="scan-placeholder" class="text-center p-6 text-slate-400">
+              <i data-lucide="scan" class="w-10 h-10 mx-auto mb-2 opacity-60"></i>
+              <p class="text-sm font-medium text-slate-600">No photo or video frame loaded yet</p>
+              <p class="text-xs mt-1">Upload a photo of your camera rig, gear shelf, or serial label — or capture a frame from a video walkthrough.</p>
+            </div>
+            <img id="scan-frame-img" alt="Captured gear frame" class="hidden w-full h-auto max-h-[540px] object-contain cursor-crosshair block" />
+            <div id="scan-pins-layer" class="absolute inset-0 pointer-events-none"></div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-2">Tip: Click directly on a camera body, monitor, handle, or serial-number plate to drop a numbered pin. Serial numbers can be typed in immediately or left blank to flag them in <strong>Missing Info</strong>.</p>
+        </div>
+
+        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-900">Tagged Items (<span id="scan-pin-count">0</span>)</h3>
+            <select id="scan-import-mode" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 font-medium">
+              <option value="kit">Save as 1 Multi-Item Kit Card</option>
+              <option value="single">Save as Separate Single Cards</option>
+              <option value="attach">Attach to Existing Kit...</option>
+            </select>
+          </div>
+
+          <div id="scan-kit-target-wrap" class="hidden">
+            <select id="scan-kit-target" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2"></select>
+          </div>
+
+          <div id="scan-kit-name-wrap">
+            <input id="scan-kit-name" type="text" placeholder="Kit / Rig Card Title (e.g., RED V-RAPTOR Studio Rig)" class="w-full text-sm px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
+
+          <div id="scan-pins-list" class="flex-1 max-h-[340px] overflow-y-auto scrollbar-thin space-y-2.5 pr-1">
+            <div class="text-xs text-slate-400 text-center py-8 border border-dashed border-slate-200 rounded-xl">Click on the photo/frame to tag items, or add manually below.</div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
+            <button id="btn-scan-add-row" class="text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition flex items-center justify-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Row
+            </button>
+            <button id="btn-scan-commit" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition flex items-center justify-center gap-1.5">
+              <i data-lucide="check-circle" class="w-4 h-4"></i> Add Tagged Items to Catalog
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: MISSING INFO QUICK-FILL QUEUE                       -->
+    <!-- ========================================================= -->
+    <section id="view-missing" class="hidden space-y-5">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Missing Information Queue</h2>
+          <p class="text-sm text-slate-500 mt-0.5">Quickly fill in missing serial numbers, prices, model codes, or locations across both standalone items and kit accessories.</p>
+        </div>
+        <div class="w-full sm:w-56">
+          <div class="flex justify-between text-xs font-semibold mb-1">
+            <span class="text-slate-600">Catalog Completeness</span>
+            <span id="missing-progress-pct" class="text-brand-700">100%</span>
+          </div>
+          <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div id="missing-progress-bar" class="h-full bg-brand-600 transition-all duration-300" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="missing-queue-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: INVENTORY BUILDER & GOOGLE SHEETS                   -->
+    <!-- ========================================================= -->
+    <section id="view-inventory" class="hidden space-y-5">
+      <!-- Config + Sheets Bar -->
+      <div class="no-print grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-lg font-bold text-slate-900">Create Inventory Report</h2>
+            <span class="text-xs font-medium px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Google Sheets Ready</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Report Title</label>
+              <input id="inv-title" type="text" value="Gear &amp; Asset Inventory 2026" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Include Items</label>
+              <select id="inv-scope" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+                <option value="all">All Catalog Items</option>
+                <option value="selected">Selected Items Only</option>
+                <option value="kits">Multi-Item Kits Only</option>
+                <option value="missing">Items Needing Info Only</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 text-sm">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="inv-expand-kits" type="checkbox" checked class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+              <span class="text-slate-700 font-medium">Expand kit accessories into individual rows (recommended for Google Sheets)</span>
+            </label>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="btn-sync-sheets-now" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Sync Now to Google Sheets
+            </button>
+            <button id="btn-copy-sheets" class="bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 text-sm font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="clipboard-copy" class="w-4 h-4"></i> Copy TSV
+            </button>
+            <button id="btn-download-csv" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4"></i> Download CSV
+            </button>
+            <button id="btn-save-inventory" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="bookmark-plus" class="w-4 h-4"></i> Save Snapshot
+            </button>
+            <button id="btn-print-inventory" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> Print / PDF
+            </button>
+          </div>
+        </div>
+
+        <!-- Google Sheet Connection & Backup -->
+        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i> Google Sheets Sync Link
+            </h3>
+            <p class="text-xs text-slate-500">Save the link to your Google Sheet report here for 1-click access, then paste copied TSV rows directly into cell A1 or import the downloaded CSV via <strong>File → Import</strong>.</p>
+            <div class="flex gap-2">
+              <input id="sheets-url-input" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+              <button id="btn-save-sheet-url" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl transition">Save</button>
+            </div>
+            <a id="sheets-open-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-900">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open Linked Google Sheet
+            </a>
+            <div class="pt-2.5 border-t border-slate-100 space-y-2">
+              <label class="block text-[11px] font-bold text-slate-700">1-Tap Auto-Sync Web App URL (Apps Script)</label>
+              <div class="flex gap-2">
+                <input id="sheets-webhook-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+                <button id="btn-save-webhook-url" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">Save</button>
+              </div>
+              <div id="sync-status-line" class="text-[11px] text-slate-500">Not synced yet — paste your Web App URL once to enable 1-tap sync.</div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+            <button id="btn-export-json" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-1">
+              <i data-lucide="file-json" class="w-3.5 h-3.5"></i> Backup JSON
+            </button>
+            <label class="cursor-pointer text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-1">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restore JSON
+              <input id="input-import-json" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Snapshots -->
+      <div id="saved-inventories-wrap" class="no-print hidden bg-white border border-slate-200 rounded-2xl p-4">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Saved Inventory Snapshots</h3>
+        <div id="saved-inventories-list" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Report Preview & Valuation Chart -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5 print-break-inside">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-4 border-b border-slate-200">
+          <div>
+            <h3 id="report-display-title" class="text-xl font-bold text-slate-900">Gear &amp; Asset Inventory 2026</h3>
+            <p id="report-display-meta" class="text-xs text-slate-500 mt-0.5">Generated today</p>
+          </div>
+          <div class="text-left sm:text-right">
+            <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Report Total Value</div>
+            <div id="report-total-val" class="text-2xl font-extrabold text-emerald-700 tabular-nums">$0.00</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <div class="lg:col-span-5">
+            <div class="relative h-60 w-full">
+              <canvas id="inv-category-chart"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3" id="report-summary-tiles"></div>
+        </div>
+
+        <div class="overflow-x-auto scrollbar-thin border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
+                <th class="py-2.5 px-3">Row Type</th>
+                <th class="py-2.5 px-3">Parent Kit</th>
+                <th class="py-2.5 px-3">Item Name</th>
+                <th class="py-2.5 px-3">Brand / Model</th>
+                <th class="py-2.5 px-3">Serial #</th>
+                <th class="py-2.5 px-3">Location</th>
+                <th class="py-2.5 px-3 text-right">Qty</th>
+                <th class="py-2.5 px-3 text-right">Est. Value</th>
+                <th class="py-2.5 px-3">Missing Info</th>
+              </tr>
+            </thead>
+            <tbody id="report-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: ADD / EDIT ITEM OR MULTI-ITEM KIT                   -->
+  <!-- ========================================================= -->
+  <div id="item-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <h2 id="modal-title" class="text-lg font-bold text-slate-900">Add Item or Kit</h2>
+          <p class="text-xs text-slate-500">Use Price Lookup or build a Multi-Item Kit Card with accessories &amp; serials.</p>
+        </div>
+        <button id="btn-close-modal" class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="item-form" class="flex-1 overflow-y-auto scrollbar-thin p-5 space-y-5">
+        <input type="hidden" id="f-id" />
+
+        <!-- Card Type Switch -->
+        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+          <button type="button" id="f-type-single" class="py-2 px-3 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5">
+            <i data-lucide="square" class="w-4 h-4"></i> Single Item Card
+          </button>
+          <button type="button" id="f-type-kit" class="py-2 px-3 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5">
+            <i data-lucide="boxes" class="w-4 h-4"></i> Multi-Item Kit / Rig Card
+          </button>
+        </div>
+
+        <!-- Price & Info Lookup Helper -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="search-check" class="w-4 h-4 text-brand-600"></i> Price &amp; Info Lookup
+            </span>
+            <div class="flex flex-wrap gap-1.5" id="modal-live-search-links"></div>
+          </div>
+          <div class="relative">
+            <input id="f-lookup-input" type="text" placeholder="Search reference catalog (e.g., RED V-RAPTOR, SmallHD, MacBook, Sony, KitchenAid)..." class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+            <div id="f-lookup-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg z-20 max-h-48 overflow-y-auto"></div>
+          </div>
+          <div class="flex gap-2">
+            <input id="f-paste-snippet" type="text" placeholder="Or paste product text containing $price / model to auto-extract..." class="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none" />
+            <button type="button" id="btn-extract-snippet" class="px-3 py-1.5 text-xs font-semibold bg-slate-800 text-white rounded-lg hover:bg-slate-900">Extract</button>
+          </div>
+        </div>
+
+        <!-- Core Fields -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Item / Main Rig Name *</label>
+            <input id="f-name" required type="text" placeholder="e.g., RED V-RAPTOR [X] 8K VV Cinema Camera" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Brand / Maker</label>
+            <input id="f-brand" type="text" placeholder="e.g., RED Digital Cinema" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Model / SKU / Part #</label>
+            <input id="f-model" type="text" placeholder="e.g., 710-0390" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Serial Number <span class="text-amber-600 font-normal">(flagged if blank)</span></label>
+            <input id="f-serial" type="text" placeholder="Enter serial number" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+            <div class="mt-1.5 flex items-center gap-1.5 flex-wrap">
+              <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 border border-brand-200 text-brand-700 text-[11px] font-semibold transition">
+                <i data-lucide="camera" class="w-3 h-3"></i> Scan S/N Photo
+                <input id="f-serial-photo-input" type="file" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <button type="button" id="btn-f-serial-na" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-[11px] font-semibold transition">N/A</button>
+              <span id="f-serial-scan-status" class="text-[11px] text-slate-500"></span>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+            <select id="f-category" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option>Camera &amp; Cinema</option>
+              <option>Electronics</option>
+              <option>Audio</option>
+              <option>Furniture</option>
+              <option>Appliances</option>
+              <option>Gaming</option>
+              <option>Tools &amp; Gear</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Location / Room / Case <span class="text-slate-400 font-normal">(optional)</span></label>
+            <input id="f-location" type="text" placeholder="e.g., Studio Pelican 1615, Office" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Condition</label>
+            <select id="f-condition" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option>New</option>
+              <option>Like New</option>
+              <option>Good</option>
+              <option>Fair</option>
+              <option>Needs Repair</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Purchase Price (USD)</label>
+            <input id="f-purchase" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Current / Replacement Value (USD)</label>
+            <input id="f-value" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity</label>
+            <input id="f-qty" type="number" min="1" value="1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Purchase Date</label>
+            <input id="f-date" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Source / Product URL</label>
+            <input id="f-url" type="url" placeholder="https://..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Item Photo (Upload or keep current)</label>
+            <div class="flex items-center gap-3">
+              <div id="f-photo-preview" class="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center text-slate-400 shrink-0">
+                <i data-lucide="image" class="w-6 h-6"></i>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <label class="cursor-pointer px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl transition">
+                  Upload Image
+                  <input id="f-photo-input" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button type="button" id="btn-save-modal-photo" class="hidden px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition">Save to Photos</button>
+                <button type="button" id="btn-remove-photo" class="hidden px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition">Remove Photo</button>
+              </div>
+            </div>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Specs</label>
+            <textarea id="f-notes" rows="2" placeholder="Lens mount, configuration, warranty notes, receipt location..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30"></textarea>
+          </div>
+        </div>
+
+        <!-- Multi-Item Kit Accessories Editor -->
+        <div id="kit-editor-section" class="hidden border-t border-slate-200 pt-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <i data-lucide="boxes" class="w-4 h-4 text-brand-600"></i> Attached Accessories &amp; Sub-Items
+              </h3>
+              <p class="text-xs text-slate-500">Add monitors, handles, batteries, cages, lenses, or media attached to this rig.</p>
+            </div>
+            <button type="button" id="btn-add-accessory" class="px-3 py-1.5 text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200 hover:bg-brand-100 rounded-lg transition flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Accessory
+            </button>
+          </div>
+          <div id="kit-accessories-list" class="space-y-2.5"></div>
+          <div class="flex justify-end text-xs font-semibold text-slate-700 pt-1">
+            Accessories Total: <span id="kit-acc-total" class="ml-1.5 text-emerald-700 tabular-nums">$0.00</span>
+          </div>
+        </div>
+      </form>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+        <button type="button" id="btn-delete-item" class="hidden px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition flex items-center gap-1">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete Card
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" id="btn-cancel-modal" class="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+          <button type="submit" form="item-form" class="px-5 py-2 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm transition">Save Card</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: CONFIRMATION DIALOG (No native alert/confirm)       -->
+  <!-- ========================================================= -->
+  <div id="confirm-modal" class="no-print hidden fixed inset-0 z-[70] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-cancel" class="px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl">Cancel</button>
+        <button id="confirm-ok" class="px-4 py-2 text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // VERIFIED REFERENCE LOOKUP CATALOG (Real-world MSRP / Retail Prices)
+    // =========================================================================
+    const REFERENCE_CATALOG = [
+      {
+        name: 'RED V-RAPTOR [X] 8K VV Cinema Camera',
+        brand: 'RED Digital Cinema',
+        model: '710-0390',
+        category: 'Camera & Cinema',
+        purchasePrice: 29995.00,
+        estValue: 29995.00,
+        url: 'https://www.bhphotovideo.com/c/product/1807129-REG/red_digital_cinema_710_0390_v_raptor_x_8k_vv.html',
+        notes: '8K VV global shutter cinema camera body, RF mount, ~4 lb body weight.'
+      },
+      {
+        name: 'RED V-RAPTOR XE 8K VV Cinema Camera',
+        brand: 'RED Digital Cinema',
+        model: 'V-RAPTOR XE',
+        category: 'Camera & Cinema',
+        purchasePrice: 14995.00,
+        estValue: 14995.00,
+        url: 'https://www.newsshooter.com/2025/09/09/red-v-raptor-xe-14995-usd/',
+        notes: 'Streamlined DSMC3 global shutter full-frame VV cinema body, Z or RF mount.'
+      },
+      {
+        name: 'SmallHD Cine 7 Touchscreen On-Camera Monitor',
+        brand: 'SmallHD',
+        model: 'MON-CINE7',
+        category: 'Camera & Cinema',
+        purchasePrice: 1599.00,
+        estValue: 1599.00,
+        url: 'https://smallhd.com/products/cine-7',
+        notes: '7-inch high-bright on-camera touchscreen monitor.'
+      },
+      {
+        name: 'SmallHD Indie 7 On-Camera Monitor',
+        brand: 'SmallHD',
+        model: 'MON-INDIE-7',
+        category: 'Camera & Cinema',
+        purchasePrice: 1449.00,
+        estValue: 1449.00,
+        url: 'https://smallhd.com/collections/7-inch-monitors',
+        notes: '7-inch touchscreen monitor for camera rigs.'
+      },
+      {
+        name: 'RED Compact Top Handle',
+        brand: 'RED Digital Cinema',
+        model: 'Compact Top Handle',
+        category: 'Camera & Cinema',
+        purchasePrice: 539.00,
+        estValue: 539.00,
+        url: 'https://www.newsshooter.com/2025/02/12/red-komodo-x-v-raptor-x-z-mount/',
+        notes: 'Compact camera top handle designed for DSMC3 / KOMODO-X / V-RAPTOR rigs.'
+      },
+      {
+        name: 'Sony WH-1000XM5 Wireless Headphones',
+        brand: 'Sony',
+        model: 'WH-1000XM5',
+        category: 'Audio',
+        purchasePrice: 399.99,
+        estValue: 198.00,
+        url: 'https://electronics.sony.com/audio/headphones/headband/p/wh1000xm5-b',
+        notes: 'Premium wireless noise-cancelling headband headphones, Black.'
+      },
+      {
+        name: 'MacBook Air 13-inch (M3, 16GB / 512GB)',
+        brand: 'Apple',
+        model: 'MXCV3LL/A',
+        category: 'Electronics',
+        purchasePrice: 1499.00,
+        estValue: 1299.00,
+        url: 'https://prices.appleinsider.com/product/macbook-air-13-inch-m3/MXCV3LL/A',
+        notes: '13.6-inch IPS display, 10-core M3 GPU, up to 18 hrs battery.'
+      },
+      {
+        name: 'Nintendo Switch OLED',
+        brand: 'Nintendo',
+        model: 'HEG-001',
+        category: 'Gaming',
+        purchasePrice: 399.99,
+        estValue: 237.49,
+        url: 'https://www.gomumba.com/blogs/news/how-much-is-a-nintendo-switch-oled',
+        notes: '7-inch OLED screen, 64GB storage (new MSRP $399.99, used ref $237.49).'
+      },
+      {
+        name: 'Herman Miller Aeron Chair',
+        brand: 'Herman Miller',
+        model: 'AER1B23DW',
+        category: 'Furniture',
+        purchasePrice: 1775.00,
+        estValue: 2305.00,
+        url: 'https://store.hermanmiller.com/office-chairs-aeron/aeron-chair/2195348.html?lang=en_US',
+        notes: 'Ergonomic suspension office chair (standard config $2,305; range $1,775–$2,840).'
+      },
+      {
+        name: 'KitchenAid Artisan 5-Qt Stand Mixer',
+        brand: 'KitchenAid',
+        model: 'KSM195PSBM',
+        category: 'Appliances',
+        purchasePrice: 549.99,
+        estValue: 549.99,
+        url: 'https://www.kitchenaid.com/countertop-appliances/stand-mixers/tilt-head-stand-mixers/p.artisan-series-5-quart-tilt-head-stand-mixer-with-premium-accessory-pack.KSM195PSBM.html',
+        notes: 'Artisan Series 5-Quart tilt-head stand mixer, Black Matte.'
+      },
+      {
+        name: 'Apple AirPods Pro (2nd Gen)',
+        brand: 'Apple',
+        model: 'A2698',
+        category: 'Audio',
+        purchasePrice: 249.00,
+        estValue: 249.00,
+        url: 'https://groundingpage.com/facts/apple-airpods-pro/',
+        notes: 'H2 chip, active noise cancellation, Bluetooth 5.3.'
+      }
+    ];
+
+    function uid(prefix = 'id') {
+      return prefix + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+    }
+
+    const SAMPLE_ITEMS = [
+      {
+        id: 'kit_red_raptor',
+        type: 'kit',
+        name: 'RED V-RAPTOR [X] 8K VV Cinema Rig',
+        brand: 'RED Digital Cinema',
+        model: '710-0390',
+        serialNumber: '',
+        category: 'Camera & Cinema',
+        location: 'Studio Case A',
+        condition: 'Like New',
+        purchasePrice: 29995.00,
+        estValue: 29995.00,
+        qty: 1,
+        purchaseDate: '2026-03-15',
+        url: 'https://www.bhphotovideo.com/c/product/1807129-REG/red_digital_cinema_710_0390_v_raptor_x_8k_vv.html',
+        notes: 'Main A-Cam cinema package with monitor and top handle attached. Serial # needed from bottom plate.',
+        photo: null,
+        updatedAt: Date.now() - 1000 * 60 * 5,
+        accessories: [
+          {
+            id: 'acc_cine7',
+            name: 'SmallHD Cine 7 Touchscreen Monitor',
+            brand: 'SmallHD',
+            model: 'MON-CINE7',
+            serialNumber: 'SHD-740291',
+            estValue: 1599.00,
+            qty: 1,
+            condition: 'Good',
+            notes: 'On-camera touchscreen monitor mounted via Noga arm.'
+          },
+          {
+            id: 'acc_tophandle',
+            name: 'RED Compact Top Handle',
+            brand: 'RED Digital Cinema',
+            model: 'Compact Top Handle',
+            serialNumber: '',
+            estValue: 539.00,
+            qty: 1,
+            condition: 'Like New',
+            notes: 'Mounted on top NATO rail.'
+          },
+          {
+            id: 'acc_vbatt',
+            name: 'Micro V-Mount Battery (needs lookup)',
+            brand: '',
+            model: '',
+            serialNumber: '',
+            estValue: 0,
+            qty: 1,
+            condition: 'Good',
+            notes: 'Tagged from rig photo — add exact brand, model, price & serial.'
+          }
+        ]
+      },
+      {
+        id: 'item_macbook',
+        type: 'single',
+        name: 'MacBook Air 13-inch (M3)',
+        brand: 'Apple',
+        model: 'MXCV3LL/A',
+        serialNumber: 'C02YM4K2MD6R',
+        category: 'Electronics',
+        location: 'Office Desk',
+        condition: 'Like New',
+        purchasePrice: 1499.00,
+        estValue: 1299.00,
+        qty: 1,
+        purchaseDate: '2025-11-12',
+        url: 'https://prices.appleinsider.com/product/macbook-air-13-inch-m3/MXCV3LL/A',
+        notes: '16GB RAM / 512GB SSD, Midnight, 13.6-inch IPS display.',
+        photo: null,
+        updatedAt: Date.now() - 1000 * 60 * 60,
+        accessories: []
+      },
+      {
+        id: 'item_xm5',
+        type: 'single',
+        name: 'Sony WH-1000XM5 Wireless Headphones',
+        brand: 'Sony',
+        model: 'WH-1000XM5',
+        serialNumber: '',
+        category: 'Audio',
+        location: 'Travel Bag',
+        condition: 'Good',
+        purchasePrice: 399.99,
+        estValue: 198.00,
+        qty: 1,
+        purchaseDate: '2025-05-03',
+        url: 'https://electronics.sony.com/audio/headphones/headband/p/wh1000xm5-b',
+        notes: 'Current Sony sale price ref $198.00 (MSRP $399.99). Black.',
+        photo: null,
+        updatedAt: Date.now() - 1000 * 60 * 120,
+        accessories: []
+      },
+      {
+        id: 'item_aeron',
+        type: 'single',
+        name: 'Herman Miller Aeron Chair',
+        brand: 'Herman Miller',
+        model: 'AER1B23DW',
+        serialNumber: 'HM-2024-88210',
+        category: 'Furniture',
+        location: 'Office',
+        condition: 'Good',
+        purchasePrice: 1775.00,
+        estValue: 2305.00,
+        qty: 1,
+        purchaseDate: '2024-08-20',
+        url: 'https://store.hermanmiller.com/office-chairs-aeron/aeron-chair/2195348.html?lang=en_US',
+        notes: 'Breathable Pellicle suspension office chair.',
+        photo: null,
+        updatedAt: Date.now() - 1000 * 60 * 240,
+        accessories: []
+      },
+      {
+        id: 'item_switch',
+        type: 'single',
+        name: 'Nintendo Switch OLED',
+        brand: 'Nintendo',
+        model: 'HEG-001',
+        serialNumber: 'XTJ109482716',
+        category: 'Gaming',
+        location: 'Living Room',
+        condition: 'Good',
+        purchasePrice: 399.99,
+        estValue: 237.49,
+        qty: 1,
+        purchaseDate: '2024-12-25',
+        url: 'https://www.gomumba.com/blogs/news/how-much-is-a-nintendo-switch-oled',
+        notes: '7-inch OLED screen, 64GB storage.',
+        photo: null,
+        updatedAt: Date.now() - 1000 * 60 * 300,
+        accessories: []
+      },
+      {
+        id: 'item_mixer',
+        type: 'single',
+        name: 'KitchenAid Artisan 5-Qt Stand Mixer',
+        brand: 'KitchenAid',
+        model: 'KSM195PSBM',
+        serialNumber: '',
+        category: 'Appliances',
+        location: 'Kitchen',
+        condition: 'Like New',
+        purchasePrice: 549.99,
+        estValue: 549.99,
+        qty: 1,
+        purchaseDate: '2025-02-14',
+        url: 'https://www.kitchenaid.com/countertop-appliances/stand-mixers/tilt-head-stand-mixers/p.artisan-series-5-quart-tilt-head-stand-mixer-with-premium-accessory-pack.KSM195PSBM.html',
+        notes: 'Black Matte finish with accessory pack.',
+        photo: null,
+        updatedAt: Date.now() - 1000 * 60 * 360,
+        accessories: []
+      }
+    ];
+
+    // =========================================================================
+    // STATE & STORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'geargrid_v1_state';
+    const AI_KEY_STORAGE = 'geargrid_gemini_key';
+
+    let state = {
+      items: [],
+      savedInventories: [],
+      linkedSheetUrl: 'https://docs.google.com/spreadsheets/d/1fzj2B3yOJUFt0X2mIpS-pEgjvaZbKNv_M8fPdfBumwo/edit',
+      customDepartments: [],
+      syncWebhookUrl: '',
+      lastSyncedAt: '',
+      bannerDismissed: false,
+      activeTab: 'catalog',
+      viewMode: 'cards', // 'cards' | 'table'
+      missingOnly: false,
+      selectedIds: new Set(),
+      expandedKits: new Set(['kit_red_raptor'])
+    };
+
+    // Scan workspace transient state
+    let scanState = {
+      imageDataUrl: null,
+      pins: [] // { id, xPct, yPct, name, brand, model, serialNumber, estValue, notes }
+    };
+
+    // Modal transient state
+    let modalState = {
+      type: 'single',
+      photo: null,
+      accessories: []
+    };
+
+    let confirmCallback = null;
+    let categoryChart = null;
+    let deptChart = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.items = Array.isArray(parsed.items) ? parsed.items : SAMPLE_ITEMS.map(cloneObj);
+          state.savedInventories = Array.isArray(parsed.savedInventories) ? parsed.savedInventories : [];
+          state.linkedSheetUrl = parsed.linkedSheetUrl || '';
+          state.customDepartments = Array.isArray(parsed.customDepartments) ? parsed.customDepartments : [];
+          state.syncWebhookUrl = parsed.syncWebhookUrl || '';
+          state.lastSyncedAt = parsed.lastSyncedAt || '';
+          state.bannerDismissed = Boolean(parsed.bannerDismissed);
+        } else {
+          state.items = SAMPLE_ITEMS.map(cloneObj);
+        }
+      } catch (e) {
+        state.items = SAMPLE_ITEMS.map(cloneObj);
+      }
+      try {
+        const k = localStorage.getItem(AI_KEY_STORAGE);
+        if (k) document.getElementById('ai-api-key').value = k;
+        updateAiStatusPill();
+      } catch (e) {}
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          items: state.items,
+          savedInventories: state.savedInventories,
+          linkedSheetUrl: state.linkedSheetUrl,
+          customDepartments: state.customDepartments,
+          syncWebhookUrl: state.syncWebhookUrl,
+          lastSyncedAt: state.lastSyncedAt,
+          bannerDismissed: state.bannerDismissed
+        }));
+      } catch (e) {
+        showToast('Storage quota reached — consider exporting a JSON backup or removing large photos.', 'amber');
+      }
+    }
+
+    function cloneObj(o) { return JSON.parse(JSON.stringify(o)); }
+
+    function fmtMoney(n) {
+      const num = Number(n) || 0;
+      return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Missing fields detector
+    function getMissingFields(obj, isAccessory = false) {
+      const missing = [];
+      if (!obj.serialNumber || !String(obj.serialNumber).trim()) missing.push('Serial #');
+      if (!(Number(obj.estValue) > 0)) missing.push('Est. Value');
+      if (!obj.model || !String(obj.model).trim()) missing.push('Model');
+      if (!isAccessory) {
+        if (!obj.brand || !String(obj.brand).trim()) missing.push('Brand');
+        // Location is optional
+      }
+      return missing;
+    }
+
+    function getItemTotalValue(item) {
+      const base = (Number(item.estValue) || 0) * (Number(item.qty) || 1);
+      const acc = (item.type === 'kit' && Array.isArray(item.accessories))
+        ? item.accessories.reduce((s, a) => s + (Number(a.estValue) || 0) * (Number(a.qty) || 1), 0)
+        : 0;
+      return base + acc;
+    }
+
+    function getItemTotalPurchase(item) {
+      const base = (Number(item.purchasePrice) || Number(item.estValue) || 0) * (Number(item.qty) || 1);
+      const acc = (item.type === 'kit' && Array.isArray(item.accessories))
+        ? item.accessories.reduce((s, a) => s + (Number(a.estValue) || 0) * (Number(a.qty) || 1), 0)
+        : 0;
+      return base + acc;
+    }
+
+    function getItemMissingCount(item) {
+      let count = getMissingFields(item, false).length > 0 ? 1 : 0;
+      if (item.type === 'kit' && Array.isArray(item.accessories)) {
+        item.accessories.forEach(a => {
+          if (getMissingFields(a, true).length > 0) count++;
+        });
+      }
+      return count;
+    }
+
+    function getAllMissingEntries() {
+      const entries = [];
+      state.items.forEach(item => {
+        const m = getMissingFields(item, false);
+        if (m.length) entries.push({ parentItem: item, accessory: null, missing: m });
+        if (item.type === 'kit' && Array.isArray(item.accessories)) {
+          item.accessories.forEach(acc => {
+            const am = getMissingFields(acc, true);
+            if (am.length) entries.push({ parentItem: item, accessory: acc, missing: am });
+          });
+        }
+      });
+      return entries;
+    }
+
+    const DEFAULT_DEPARTMENTS = [
+      'Camera & Cinema',
+      'Electronics',
+      'Audio',
+      'Furniture',
+      'Appliances',
+      'Gaming',
+      'Tools & Gear',
+      'Other'
+    ];
+
+    function getAllDepartments() {
+      const fromItems = state.items.map(i => i.category).filter(Boolean);
+      return [...new Set([...DEFAULT_DEPARTMENTS, ...(state.customDepartments || []), ...fromItems])];
+    }
+
+    function syncCategorySelectOptions() {
+      const sel = document.getElementById('f-category');
+      if (!sel) return;
+      const cur = sel.value;
+      const depts = getAllDepartments();
+      sel.innerHTML = depts.map(d => `<option>${escapeHtml(d)}</option>`).join('');
+      if (depts.includes(cur)) sel.value = cur;
+    }
+
+    function renderDepartmentsView() {
+      const grid = document.getElementById('departments-grid');
+      if (!grid) return;
+
+      const depts = getAllDepartments();
+      const overallVal = state.items.reduce((s, i) => s + getItemTotalValue(i), 0);
+
+      const stats = depts.map(dept => {
+        const items = state.items.filter(i => (i.category || 'Other') === dept);
+        const kits = items.filter(i => i.type === 'kit').length;
+        const singles = items.length - kits;
+        let units = 0;
+        let totalVal = 0;
+        let missing = 0;
+        items.forEach(item => {
+          units += Number(item.qty) || 1;
+          if (item.type === 'kit' && Array.isArray(item.accessories)) {
+            item.accessories.forEach(a => units += Number(a.qty) || 1);
+          }
+          totalVal += getItemTotalValue(item);
+          missing += getItemMissingCount(item);
+        });
+        const share = overallVal > 0 ? Math.round((totalVal / overallVal) * 1000) / 10 : 0;
+        return { dept, items, kits, singles, units, totalVal, missing, share };
+      }).sort((a, b) => b.totalVal - a.totalVal || b.items.length - a.items.length);
+
+      // Update Bar Chart
+      const chartEl = document.getElementById('dept-bar-chart');
+      if (chartEl) {
+        const activeStats = stats.filter(s => s.totalVal > 0 || s.items.length > 0);
+        const labels = activeStats.length ? activeStats.map(s => s.dept) : ['No Items'];
+        const values = activeStats.length ? activeStats.map(s => s.totalVal) : [0];
+        const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6', '#06b6d4', '#64748b'];
+        if (deptChart) deptChart.destroy();
+        deptChart = new Chart(chartEl.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Combined Value ($)',
+              data: values,
+              backgroundColor: labels.map((_, i) => palette[i % palette.length]),
+              borderRadius: 8
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, ticks: { callback: v => '$' + Number(v).toLocaleString() } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      grid.innerHTML = stats.map(st => {
+        const style = getCategoryIcon(st.dept);
+        const preview = st.items.slice(0, 3);
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3 hover:shadow-md transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${style.bg}">
+                  <i data-lucide="${style.icon}" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                  <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(st.dept)}</h3>
+                  <p class="text-[11px] text-slate-500">${st.items.length} card${st.items.length === 1 ? '' : 's'} · ${st.units} unit${st.units === 1 ? '' : 's'}${st.kits ? ` (${st.kits} kit)` : ''}</p>
+                </div>
+              </div>
+              ${st.missing > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">${st.missing} needs info</span>` : (st.items.length > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 shrink-0">Complete</span>` : '')}
+            </div>
+
+            <div>
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="text-xl font-extrabold text-emerald-700 tabular-nums">${fmtMoney(st.totalVal)}</span>
+                <span class="text-xs font-semibold text-slate-500 tabular-nums">${st.share}% of total</span>
+              </div>
+              <div class="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-brand-600 rounded-full transition-all duration-300" style="width:${st.share}%"></div>
+              </div>
+            </div>
+
+            <div class="space-y-1 flex-1">
+              ${preview.length === 0
+                ? `<div class="text-xs text-slate-400 italic py-2">No items in this department yet.</div>`
+                : preview.map(it => `
+                    <div class="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-0 gap-2">
+                      <span class="truncate text-slate-700">${it.type === 'kit' ? '📦 ' : ''}${escapeHtml(it.name)}</span>
+                      <span class="font-semibold text-slate-600 tabular-nums shrink-0">${fmtMoney(getItemTotalValue(it))}</span>
+                    </div>
+                  `).join('')}
+              ${st.items.length > 3 ? `<div class="text-[11px] text-slate-400 font-medium pt-0.5">+ ${st.items.length - 3} more item(s)</div>` : ''}
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center gap-2">
+              <button data-dept-filter="${escapeHtml(st.dept)}" class="flex-1 text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 transition">View in Grid</button>
+              <button data-dept-add="${escapeHtml(st.dept)}" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 transition">+ Add Item</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function getCategoryIcon(cat) {
+      const map = {
+        'Camera & Cinema': { icon: 'video', bg: 'bg-indigo-100 text-indigo-700' },
+        'Electronics': { icon: 'laptop', bg: 'bg-sky-100 text-sky-700' },
+        'Audio': { icon: 'headphones', bg: 'bg-violet-100 text-violet-700' },
+        'Furniture': { icon: 'armchair', bg: 'bg-amber-100 text-amber-700' },
+        'Appliances': { icon: 'utensils', bg: 'bg-emerald-100 text-emerald-700' },
+        'Gaming': { icon: 'gamepad-2', bg: 'bg-rose-100 text-rose-700' },
+        'Tools & Gear': { icon: 'wrench', bg: 'bg-slate-200 text-slate-700' }
+      };
+      return map[cat] || { icon: 'package', bg: 'bg-slate-100 text-slate-600' };
+    }
+
+    function getConditionClass(cond) {
+      const map = {
+        'New': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        'Like New': 'bg-teal-50 text-teal-700 border-teal-200',
+        'Good': 'bg-sky-50 text-sky-700 border-sky-200',
+        'Fair': 'bg-amber-50 text-amber-700 border-amber-200',
+        'Needs Repair': 'bg-rose-50 text-rose-700 border-rose-200'
+      };
+      return map[cond] || 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
+    // Toast Notification
+    function showToast(message, tone = 'slate') {
+      const colors = {
+        slate: 'bg-slate-900 text-white',
+        emerald: 'bg-emerald-700 text-white',
+        amber: 'bg-amber-600 text-white',
+        rose: 'bg-rose-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[tone] || colors.slate} text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transition-all`;
+      el.textContent = message;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 200);
+      }, 3200);
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    // Save captured/uploaded photo to device (uses mobile Share Sheet -> Save Image when available, else downloads JPG)
+    async function savePhotoToDevice(dataUrl, baseName = 'geargrid-photo') {
+      if (!dataUrl) return;
+      const safeName = (String(baseName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'geargrid-photo') + '.jpg';
+      try {
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], safeName, { type: blob.type || 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: baseName });
+          showToast('Shared — tap "Save Image" to add to your Camera Roll / Photos.', 'emerald');
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = safeName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast(`Saved "${safeName}" to your device.`, 'emerald');
+    }
+
+    // Compress uploaded images so localStorage stays healthy
+    function readAndCompressImage(file, maxDim = 900, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              const ratio = Math.min(maxDim / width, maxDim / height);
+              width = Math.round(width * ratio);
+              height = Math.round(height * ratio);
+            }
+            const c = document.createElement('canvas');
+            c.width = width;
+            c.height = height;
+            c.getContext('2d').drawImage(img, 0, 0, width, height);
+            resolve(c.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // =========================================================================
+    // NAVIGATION & GLOBAL RENDER
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['catalog', 'departments', 'scan', 'missing', 'inventory'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('text-slate-900', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-slate-600', !active);
+        btn.classList.toggle('hover:text-slate-900', !active);
+      });
+      if (tab === 'departments') renderDepartmentsView();
+      if (tab === 'missing') renderMissingQueue();
+      if (tab === 'inventory') renderInventoryView();
+      if (tab === 'scan') renderScanKitTargets();
+      lucide.createIcons();
+    }
+
+    function renderAll() {
+      updateFilterDropdowns();
+      renderKPIs();
+      renderCatalog();
+      syncCategorySelectOptions();
+      if (state.activeTab === 'departments') renderDepartmentsView();
+      renderMissingQueue();
+      renderInventoryView();
+      renderBanner();
+      renderLinkedSheetUI();
+      lucide.createIcons();
+    }
+
+    function renderBanner() {
+      const hasSamples = state.items.length > 0 && !state.bannerDismissed;
+      document.getElementById('sample-banner').classList.toggle('hidden', !hasSamples);
+    }
+
+    function renderLinkedSheetUI() {
+      const input = document.getElementById('sheets-url-input');
+      const link = document.getElementById('sheets-open-link');
+      input.value = state.linkedSheetUrl || '';
+      if (state.linkedSheetUrl && state.linkedSheetUrl.startsWith('https://')) {
+        link.href = state.linkedSheetUrl;
+        link.classList.remove('hidden');
+      } else {
+        link.classList.add('hidden');
+      }
+      const wh = document.getElementById('sheets-webhook-input');
+      const st = document.getElementById('sync-status-line');
+      if (wh) wh.value = state.syncWebhookUrl || '';
+      if (st) {
+        if (state.lastSyncedAt) {
+          st.textContent = `Last synced: ${new Date(state.lastSyncedAt).toLocaleString()}`;
+          st.className = 'text-[11px] font-medium text-emerald-700';
+        } else if (state.syncWebhookUrl) {
+          st.textContent = 'Ready — click "Sync Now to Google Sheets" to push your catalog.';
+          st.className = 'text-[11px] font-medium text-slate-600';
+        } else {
+          st.textContent = 'Not connected yet — paste your Apps Script Web App URL once to enable 1-tap sync.';
+          st.className = 'text-[11px] text-slate-500';
+        }
+      }
+    }
+
+    function renderKPIs() {
+      const totalCards = state.items.length;
+      const kits = state.items.filter(i => i.type === 'kit').length;
+      const singles = totalCards - kits;
+      let totalUnits = 0;
+      let totalAcc = 0;
+      let totalVal = 0;
+      let totalPurchase = 0;
+
+      state.items.forEach(item => {
+        totalUnits += Number(item.qty) || 1;
+        if (item.type === 'kit' && Array.isArray(item.accessories)) {
+          totalAcc += item.accessories.length;
+          item.accessories.forEach(a => totalUnits += Number(a.qty) || 1);
+        }
+        totalVal += getItemTotalValue(item);
+        totalPurchase += getItemTotalPurchase(item);
+      });
+
+      const missingEntries = getAllMissingEntries().length;
+
+      document.getElementById('header-total-value').textContent = fmtMoney(totalVal);
+      document.getElementById('kpi-total-cards').textContent = totalCards;
+      document.getElementById('kpi-card-breakdown').textContent = `${singles} single · ${kits} kit${kits === 1 ? '' : 's'}`;
+      document.getElementById('kpi-total-units').textContent = totalUnits;
+      document.getElementById('kpi-accessory-count').textContent = `${totalAcc} kit accessor${totalAcc === 1 ? 'y' : 'ies'}`;
+      document.getElementById('kpi-missing-count').textContent = missingEntries;
+      document.getElementById('kpi-total-value').textContent = fmtMoney(totalVal);
+      document.getElementById('kpi-purchase-value').textContent = `Paid: ${fmtMoney(totalPurchase)}`;
+
+      document.getElementById('nav-missing-badge').textContent = missingEntries;
+      document.getElementById('nav-missing-badge-mobile').textContent = missingEntries;
+      document.getElementById('nav-missing-badge').classList.toggle('hidden', missingEntries === 0);
+      document.getElementById('nav-missing-badge-mobile').classList.toggle('hidden', missingEntries === 0);
+    }
+
+    function updateFilterDropdowns() {
+      const catSel = document.getElementById('filter-category');
+      const locSel = document.getElementById('filter-location');
+      const prevCat = catSel.value;
+      const prevLoc = locSel.value;
+
+      const cats = [...new Set(state.items.map(i => i.category).filter(Boolean))].sort();
+      const locs = [...new Set(state.items.map(i => i.location).filter(Boolean))].sort();
+
+      catSel.innerHTML = '<option value="all">All Categories</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      locSel.innerHTML = '<option value="all">All Locations</option>' + locs.map(l => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('');
+
+      if (cats.includes(prevCat)) catSel.value = prevCat;
+      if (locs.includes(prevLoc)) locSel.value = prevLoc;
+    }
+
+    function getFilteredItems() {
+      const q = document.getElementById('filter-search').value.trim().toLowerCase();
+      const cat = document.getElementById('filter-category').value;
+      const loc = document.getElementById('filter-location').value;
+      const type = document.getElementById('filter-type').value;
+      const sort = document.getElementById('filter-sort').value;
+
+      let list = state.items.filter(item => {
+        if (cat !== 'all' && item.category !== cat) return false;
+        if (loc !== 'all' && item.location !== loc) return false;
+        if (type !== 'all' && item.type !== type) return false;
+        if (state.missingOnly && getItemMissingCount(item) === 0) return false;
+        if (q) {
+          const hay = [
+            item.name, item.brand, item.model, item.serialNumber, item.location, item.notes, item.category,
+            ...(item.accessories || []).map(a => [a.name, a.brand, a.model, a.serialNumber, a.notes].join(' '))
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sort === 'value_desc') return getItemTotalValue(b) - getItemTotalValue(a);
+        if (sort === 'value_asc') return getItemTotalValue(a) - getItemTotalValue(b);
+        if (sort === 'name_asc') return a.name.localeCompare(b.name);
+        if (sort === 'missing_first') return getItemMissingCount(b) - getItemMissingCount(a);
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      });
+
+      return list;
+    }
+
+    function renderCatalog() {
+      const items = getFilteredItems();
+      const cardsWrap = document.getElementById('catalog-cards-container');
+      const tableWrap = document.getElementById('catalog-table-container');
+      const emptyEl = document.getElementById('catalog-empty-state');
+
+      // Update view toggle button states
+      const btnCards = document.getElementById('view-btn-cards');
+      const btnTable = document.getElementById('view-btn-table');
+      btnCards.className = state.viewMode === 'cards' ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center gap-1' : 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1';
+      btnTable.className = state.viewMode === 'table' ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center gap-1' : 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1';
+
+      // Toggle missing only button style
+      const missBtn = document.getElementById('toggle-missing-only');
+      missBtn.className = state.missingOnly
+        ? 'text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 transition flex items-center gap-1.5'
+        : 'text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition flex items-center gap-1.5';
+
+      // Selection pill
+      const selCount = state.selectedIds.size;
+      document.getElementById('selection-count-pill').classList.toggle('hidden', selCount === 0);
+      document.getElementById('selection-count-text').textContent = `${selCount} selected`;
+
+      if (items.length === 0) {
+        cardsWrap.classList.add('hidden');
+        tableWrap.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      if (state.viewMode === 'cards') {
+        cardsWrap.classList.remove('hidden');
+        tableWrap.classList.add('hidden');
+        cardsWrap.innerHTML = items.map(renderCardHTML).join('');
+      } else {
+        cardsWrap.classList.add('hidden');
+        tableWrap.classList.remove('hidden');
+        renderTableHTML(items);
+      }
+      lucide.createIcons();
+    }
+
+    function renderCardHTML(item) {
+      const isKit = item.type === 'kit';
+      const selected = state.selectedIds.has(item.id);
+      const totalVal = getItemTotalValue(item);
+      const missingMain = getMissingFields(item, false);
+      const missingTotal = getItemMissingCount(item);
+      const catStyle = getCategoryIcon(item.category);
+      const expanded = state.expandedKits.has(item.id);
+      const searchQ = encodeURIComponent([item.brand, item.model || item.name].filter(Boolean).join(' '));
+
+      const thumbHTML = item.photo
+        ? `<img src="${item.photo}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover" />`
+        : `<div class="w-full h-full flex items-center justify-center ${catStyle.bg}"><i data-lucide="${catStyle.icon}" class="w-8 h-8"></i></div>`;
+
+      const accessoriesHTML = isKit ? `
+        <div class="mt-3 pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between">
+            <button data-action="toggle-kit" data-id="${item.id}" class="text-xs font-semibold text-brand-700 hover:text-brand-900 flex items-center gap-1">
+              <i data-lucide="${expanded ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5"></i>
+              ${item.accessories.length} Attached Accessor${item.accessories.length === 1 ? 'y' : 'ies'}
+            </button>
+            <button data-action="edit" data-id="${item.id}" class="text-[11px] font-medium text-slate-500 hover:text-brand-700">+ Manage</button>
+          </div>
+          ${expanded ? `
+            <div class="mt-2 space-y-1.5">
+              ${item.accessories.length === 0 ? `<div class="text-[11px] text-slate-400 italic py-1">No accessories attached yet.</div>` : item.accessories.map(acc => {
+                const am = getMissingFields(acc, true);
+                return `
+                  <div class="flex items-start justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs">
+                    <div class="min-w-0">
+                      <div class="font-semibold text-slate-800 truncate">${escapeHtml(acc.name)}</div>
+                      <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-slate-500">
+                        ${acc.model ? `<span>${escapeHtml(acc.model)}</span>` : ''}
+                        ${acc.serialNumber ? `<span class="font-mono text-slate-600">S/N: ${escapeHtml(acc.serialNumber)}</span>` : `<span class="text-amber-700 font-medium">Missing S/N</span>`}
+                        ${am.length > 0 ? `<span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-semibold text-[10px]">Incomplete</span>` : ''}
+                      </div>
+                    </div>
+                    <div class="font-semibold text-slate-700 tabular-nums shrink-0">${acc.estValue > 0 ? fmtMoney(acc.estValue * (acc.qty || 1)) : '<span class="text-amber-700">$?</span>'}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+        </div>
+      ` : '';
+
+      return `
+        <div class="${isKit ? 'kit-stack mt-1' : ''}">
+          <div class="bg-white rounded-2xl border ${selected ? 'border-brand-600 ring-2 ring-brand-500/20' : isKit ? 'border-brand-200' : 'border-slate-200'} shadow-sm hover:shadow-md transition p-4 flex flex-col h-full">
+            <!-- Top Row -->
+            <div class="flex items-start gap-3">
+              <div class="w-16 h-16 rounded-xl overflow-hidden border border-slate-200 shrink-0">${thumbHTML}</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${isKit ? `<span class="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-brand-600 text-white flex items-center gap-1"><i data-lucide="boxes" class="w-3 h-3"></i> Kit · ${item.accessories.length}</span>` : `<span class="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(item.category)}</span>`}
+                    ${missingTotal > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 flex items-center gap-0.5" title="Missing info"><i data-lucide="alert-circle" class="w-3 h-3"></i> ${missingTotal} needs info</span>` : ''}
+                  </div>
+                  <input type="checkbox" data-action="select" data-id="${item.id}" ${selected ? 'checked' : ''} class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer" title="Select for inventory report" />
+                </div>
+                <h3 class="text-sm font-bold text-slate-900 mt-1.5 leading-snug line-clamp-2">${escapeHtml(item.name)}</h3>
+                <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml([item.brand, item.model].filter(Boolean).join(' · ') || 'Brand/model missing')}</p>
+              </div>
+            </div>
+
+            <!-- Metadata Grid -->
+            <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+                <div class="text-[10px] text-slate-400 uppercase font-medium">Serial #</div>
+                ${item.serialNumber
+                  ? `<div class="font-mono font-semibold text-slate-700 truncate">${escapeHtml(item.serialNumber)}</div>`
+                  : `<button data-action="edit" data-id="${item.id}" class="text-amber-700 font-semibold hover:underline">+ Add Serial #</button>`}
+              </div>
+              <div class="bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+                <div class="text-[10px] text-slate-400 uppercase font-medium">Location</div>
+                <div class="font-semibold text-slate-700 truncate">${escapeHtml(item.location || 'Unassigned')}</div>
+              </div>
+            </div>
+
+            <!-- Condition & Value -->
+            <div class="mt-3 flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getConditionClass(item.condition)}">${escapeHtml(item.condition || 'Good')}</span>
+              <div class="text-right">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">${isKit ? 'Combined Kit Value' : `Est. Value (Qty ${item.qty || 1})`}</div>
+                <div class="text-base font-extrabold text-emerald-700 tabular-nums leading-tight">${fmtMoney(totalVal)}</div>
+              </div>
+            </div>
+
+            ${accessoriesHTML}
+
+            <!-- Actions Footer -->
+            <div class="mt-auto pt-3 flex items-center justify-between gap-2 border-t border-slate-100 ${isKit ? 'mt-3' : 'mt-3'}">
+              <a href="https://www.google.com/search?tbm=shop&q=${searchQ}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-slate-600 hover:text-brand-700 flex items-center gap-1">
+                <i data-lucide="search" class="w-3.5 h-3.5"></i> Price Lookup
+              </a>
+              <div class="flex items-center gap-1">
+                ${!isKit ? `<button data-action="to-kit" data-id="${item.id}" class="p-1.5 text-slate-400 hover:text-brand-700 hover:bg-brand-50 rounded-lg transition" title="Convert to Multi-Item Kit"><i data-lucide="boxes" class="w-4 h-4"></i></button>` : ''}
+                ${item.photo ? `<button data-action="save-photo" data-id="${item.id}" class="p-1.5 text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition" title="Save photo to device / Photos"><i data-lucide="download" class="w-4 h-4"></i></button>` : ''}
+                <button data-action="duplicate" data-id="${item.id}" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition" title="Duplicate"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                <button data-action="edit" data-id="${item.id}" class="px-2.5 py-1 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition flex items-center gap-1">
+                  <i data-lucide="pencil" class="w-3 h-3"></i> Edit
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTableHTML(items) {
+      const tbody = document.getElementById('catalog-table-body');
+      const tfoot = document.getElementById('catalog-table-foot');
+      let grandTotal = 0;
+      let rows = [];
+
+      items.forEach(item => {
+        const isKit = item.type === 'kit';
+        const selected = state.selectedIds.has(item.id);
+        const total = getItemTotalValue(item);
+        grandTotal += total;
+        const missing = getMissingFields(item, false);
+
+        rows.push(`
+          <tr class="${selected ? 'bg-brand-50/40' : 'hover:bg-slate-50'}">
+            <td class="py-2.5 px-3"><input type="checkbox" data-action="select" data-id="${item.id}" ${selected ? 'checked' : ''} class="rounded border-slate-300 text-brand-600" /></td>
+            <td class="py-2.5 px-3 font-semibold text-slate-900">
+              ${escapeHtml(item.name)}
+              ${isKit ? `<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-100 text-brand-800">${item.accessories.length} acc.</span>` : ''}
+            </td>
+            <td class="py-2.5 px-3 text-xs">${isKit ? '<span class="font-semibold text-brand-700">Kit</span>' : 'Single'}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml([item.brand, item.model].filter(Boolean).join(' · ') || '—')}</td>
+            <td class="py-2.5 px-3 text-xs font-mono ${item.serialNumber ? 'text-slate-700' : 'text-amber-700 font-semibold'}">${escapeHtml(item.serialNumber || 'Missing')}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml(item.location || '—')}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums">${item.qty || 1}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-emerald-700 tabular-nums">${fmtMoney(total)}</td>
+            <td class="py-2.5 px-3 text-xs">${missing.length ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">Needs ${missing.length}</span>` : `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">Complete</span>`}</td>
+            <td class="py-2.5 px-3 text-right"><button data-action="edit" data-id="${item.id}" class="text-xs font-semibold text-brand-700 hover:underline">Edit</button></td>
+          </tr>
+        `);
+
+        if (isKit && Array.isArray(item.accessories)) {
+          item.accessories.forEach(acc => {
+            const am = getMissingFields(acc, true);
+            rows.push(`
+              <tr class="bg-slate-50/60 text-xs">
+                <td class="py-2 px-3"></td>
+                <td class="py-2 px-3 pl-8 text-slate-700">↳ ${escapeHtml(acc.name)}</td>
+                <td class="py-2 px-3 text-slate-500">Accessory</td>
+                <td class="py-2 px-3 text-slate-500">${escapeHtml([acc.brand, acc.model].filter(Boolean).join(' · ') || '—')}</td>
+                <td class="py-2 px-3 font-mono ${acc.serialNumber ? 'text-slate-700' : 'text-amber-700 font-semibold'}">${escapeHtml(acc.serialNumber || 'Missing')}</td>
+                <td class="py-2 px-3 text-slate-500">${escapeHtml(item.location || '—')}</td>
+                <td class="py-2 px-3 text-right tabular-nums">${acc.qty || 1}</td>
+                <td class="py-2 px-3 text-right text-slate-600 tabular-nums">${fmtMoney((acc.estValue || 0) * (acc.qty || 1))}</td>
+                <td class="py-2 px-3">${am.length ? `<span class="text-amber-700 font-semibold">Missing: ${am.join(', ')}</span>` : '<span class="text-emerald-700">OK</span>'}</td>
+                <td class="py-2 px-3"></td>
+              </tr>
+            `);
+          });
+        }
+      });
+
+      tbody.innerHTML = rows.join('');
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="7" class="py-3 px-3 text-right text-slate-600">Filtered Total (${items.length} cards)</td>
+          <td class="py-3 px-3 text-right text-emerald-700 tabular-nums">${fmtMoney(grandTotal)}</td>
+          <td colspan="2"></td>
+        </tr>
+      `;
+    }
+
+    // =========================================================================
+    // TAB 2: PHOTO / VIDEO SCAN & PIN ITEMIZER
+    // =========================================================================
+    function renderScanKitTargets() {
+      const sel = document.getElementById('scan-kit-target');
+      const kits = state.items.filter(i => i.type === 'kit');
+      if (kits.length === 0) {
+        sel.innerHTML = '<option value="">No existing kits — switch to New Kit</option>';
+      } else {
+        sel.innerHTML = kits.map(k => `<option value="${k.id}">${escapeHtml(k.name)} (${k.accessories.length} acc.)</option>`).join('');
+      }
+    }
+
+    function loadScanImage(dataUrl) {
+      scanState.imageDataUrl = dataUrl;
+      const img = document.getElementById('scan-frame-img');
+      img.src = dataUrl;
+      img.classList.remove('hidden');
+      document.getElementById('scan-placeholder').classList.add('hidden');
+      renderScanPins();
+    }
+
+    function renderScanPins() {
+      const layer = document.getElementById('scan-pins-layer');
+      const listEl = document.getElementById('scan-pins-list');
+      document.getElementById('scan-pin-count').textContent = scanState.pins.length;
+
+      // Render numbered markers over image
+      layer.innerHTML = scanState.pins.map((p, idx) => {
+        if (p.xPct == null || p.yPct == null) return '';
+        return `<div class="pin-marker pointer-events-auto bg-brand-600 text-white border-2 border-white" style="left:${p.xPct}%;top:${p.yPct}%;" title="${escapeHtml(p.name || 'Item #' + (idx + 1))}">${idx + 1}</div>`;
+      }).join('');
+
+      if (scanState.pins.length === 0) {
+        listEl.innerHTML = '<div class="text-xs text-slate-400 text-center py-8 border border-dashed border-slate-200 rounded-xl">Click on the photo/frame to tag items, or add manually below.</div>';
+        return;
+      }
+
+      listEl.innerHTML = scanState.pins.map((p, idx) => `
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <span class="w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] flex items-center justify-center">${idx + 1}</span>
+              Tagged Item
+            </span>
+            <button data-remove-pin="${p.id}" class="text-xs text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </div>
+          <input data-pin-field="name" data-pin-id="${p.id}" value="${escapeHtml(p.name)}" placeholder="Item name (e.g., SmallHD Monitor)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+          <div class="space-y-1.5">
+            <div class="grid grid-cols-2 gap-1.5">
+              <input data-pin-field="model" data-pin-id="${p.id}" value="${escapeHtml(p.model)}" placeholder="Brand / Model" class="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+              <input data-pin-field="serialNumber" data-pin-id="${p.id}" value="${escapeHtml(p.serialNumber)}" placeholder="Serial # (or N/A)" class="px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg" />
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <label class="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 border border-brand-200 text-brand-700 text-[10px] font-semibold transition">
+                <i data-lucide="camera" class="w-3 h-3"></i> Scan S/N Photo
+                <input data-pin-serial-photo="${p.id}" type="file" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <button type="button" data-pin-serial-na="${p.id}" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-200 border border-slate-200 text-slate-700 text-[10px] font-semibold transition">N/A</button>
+              <span data-pin-serial-status="${p.id}" class="text-[10px] text-slate-500"></span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <input data-pin-field="estValue" data-pin-id="${p.id}" type="number" step="0.01" value="${p.estValue || ''}" placeholder="Est. Value ($)" class="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+            <button data-lookup-pin="${p.id}" class="px-2 py-1.5 text-[11px] font-semibold bg-brand-50 text-brand-700 border border-brand-200 rounded-lg hover:bg-brand-100">Auto-Match Price</button>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function updateAiStatusPill() {
+      const pill = document.getElementById('ai-status-pill');
+      if (!pill) return;
+      const hasKey = Boolean(document.getElementById('ai-api-key').value.trim());
+      pill.textContent = hasKey ? 'AI Connected' : 'API Key Needed';
+      pill.className = hasKey
+        ? 'px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-800'
+        : 'px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800';
+    }
+
+    async function extractVideoKeyframes(videoEl, count = 5) {
+      if (!videoEl.duration || !isFinite(videoEl.duration) || !videoEl.videoWidth) {
+        throw new Error('Wait for the video to finish loading metadata first.');
+      }
+      const frames = [];
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(960, videoEl.videoWidth);
+      canvas.height = Math.round(videoEl.videoHeight * (canvas.width / videoEl.videoWidth));
+      const ctx = canvas.getContext('2d');
+      const prevTime = videoEl.currentTime;
+
+      for (let i = 0; i < count; i++) {
+        const t = Math.min(videoEl.duration - 0.05, Math.max(0.05, (videoEl.duration / (count + 1)) * (i + 1)));
+        await new Promise((resolve, reject) => {
+          const onSeeked = () => { videoEl.removeEventListener('seeked', onSeeked); resolve(); };
+          const onErr = () => { videoEl.removeEventListener('error', onErr); reject(new Error('Seek failed')); };
+          videoEl.addEventListener('seeked', onSeeked);
+          videoEl.addEventListener('error', onErr);
+          videoEl.currentTime = t;
+        });
+        ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+        frames.push(canvas.toDataURL('image/jpeg', 0.78));
+      }
+
+      try { videoEl.currentTime = prevTime; } catch (e) {}
+      return frames;
+    }
+
+    async function readSerialFromPhotoFile(file) {
+      const key = document.getElementById('ai-api-key').value.replace(/[\s"']+/g, '');
+      if (!key) {
+        throw new Error('Add & save your Gemini API key in Photo / Video Scan first.');
+      }
+      // Keep higher resolution for sharp serial-plate OCR
+      const dataUrl = await readAndCompressImage(file, 1280, 0.85);
+      const base64Data = dataUrl.split(',')[1];
+      const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+      const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+
+      const promptText = `You are a high-precision OCR reader for product labels and serial number plates.
+Read this close-up photo and return ONLY valid JSON (no markdown fences):
+{"serialNumber": "exact serial number string if readable, else empty string", "model": "model or part number if visible, else empty string"}
+Do not guess missing characters. If no serial number is visible, return "".`;
+
+      const requestBody = JSON.stringify({
+        contents: [{ parts: [{ text: promptText }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      });
+
+      let modelOrder = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'];
+      try {
+        const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+        if (listResp.ok) {
+          const listData = await listResp.json();
+          const badPattern = /live|audio|tts|embed|imagen|veo|robotics|computer-use|aqa|bisect|custom/i;
+          const validModels = (listData.models || [])
+            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+            .map(m => m.name.replace(/^models\//, ''))
+            .filter(n => !badPattern.test(n));
+          const flashModels = validModels.filter(n => /flash/i.test(n));
+          const preferred = [...new Set([...modelOrder.filter(m => validModels.includes(m)), ...flashModels, ...validModels])];
+          if (preferred.length > 0) modelOrder = preferred.slice(0, 5);
+        }
+      } catch (e) {}
+
+      let resp = null;
+      let lastErr = '';
+      for (const model of modelOrder) {
+        resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: requestBody
+        });
+        if (resp.ok) break;
+        const ej = await resp.json().catch(() => ({}));
+        lastErr = ej?.error?.message || `HTTP ${resp.status}`;
+        if (resp.status !== 404 && resp.status !== 400) break;
+      }
+      if (!resp || !resp.ok) throw new Error(lastErr || 'OCR request failed');
+      const data = await resp.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const m = text.match(/\{[\s\S]*\}/);
+      if (!m) throw new Error('Could not read serial response.');
+      return JSON.parse(m[0]);
+    }
+
+    async function runAiVisionScan(framesOverride = null) {
+      const key = document.getElementById('ai-api-key').value.trim();
+      const statusEl = document.getElementById('ai-scan-status');
+      statusEl.classList.remove('hidden');
+
+      if (!key) {
+        statusEl.className = 'text-xs font-semibold text-amber-800';
+        statusEl.textContent = 'Paste your Gemini API key above and click Save Key to enable automatic AI item, price & serial-number extraction (manual pin tagging works anytime).';
+        showToast('Enter a Gemini API key to auto-populate with AI.', 'amber');
+        return;
+      }
+
+      const frames = Array.isArray(framesOverride) && framesOverride.length > 0
+        ? framesOverride
+        : (scanState.imageDataUrl ? [scanState.imageDataUrl] : []);
+
+      if (frames.length === 0) {
+        statusEl.className = 'text-xs font-medium text-amber-700';
+        statusEl.textContent = 'Upload a photo or video first.';
+        return;
+      }
+
+      statusEl.className = 'text-xs font-semibold text-brand-700';
+      statusEl.textContent = frames.length > 1
+        ? `Analyzing ${frames.length} video keyframes with AI for items, accessories, brands, models, prices & serial numbers...`
+        : 'Analyzing photo with AI for items, accessories, brands, models, prices & serial numbers...';
+
+      try {
+        const promptText = `You are a gear inventory cataloging AI. Inspect ${frames.length > 1 ? 'these ' + frames.length + ' keyframes from the same video walkthrough' : 'this photo'} carefully. Identify every distinct item and attached accessory (for example: camera body, on-camera monitor, top handle, cage, battery, lens, audio gear, computer, appliance). Deduplicate items that appear in multiple video frames, and combine any readable serial number seen on close-up frames with that item.
+
+Return ONLY a valid JSON object (no markdown fences) with this exact structure:
+{
+  "suggestedMode": "kit" or "single",
+  "suggestedKitTitle": "concise title if items form a rig/kit, else empty string",
+  "items": [
+    {
+      "name": "Full product name",
+      "brand": "Manufacturer",
+      "model": "Model or SKU if identifiable, else empty string",
+      "serialNumber": "Exact serial number ONLY if clearly readable in image, else empty string",
+      "category": "One of: Camera & Cinema, Electronics, Audio, Furniture, Appliances, Gaming, Tools & Gear, Other",
+      "condition": "One of: New, Like New, Good, Fair, Needs Repair",
+      "estValue": 0,
+      "notes": "Short helpful spec or placement note",
+      "isMainBody": true,
+      "xPct": 50,
+      "yPct": 50
+    }
+  ]
+}
+For estValue, provide a realistic current retail/market USD estimate as a plain number (0 if truly unknown). For xPct/yPct, use 0-100 coordinates on the first frame where the item appears.`;
+
+        const parts = [{ text: promptText }];
+        frames.forEach(dataUrl => {
+          const base64Data = dataUrl.split(',')[1];
+          const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+          const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+          parts.push({ inline_data: { mime_type: mimeType, data: base64Data } });
+        });
+
+        const requestBody = JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { responseMimeType: 'application/json' }
+        });
+
+        // Discover live generateContent models for THIS key first to avoid 404s on retired names
+        const cleanKey = key.replace(/[\s"']+/g, '');
+        let resp = null;
+        let lastErrText = '';
+        let usedModel = '';
+
+        let modelOrder = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'];
+        try {
+          const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
+          if (listResp.ok) {
+            const listData = await listResp.json();
+            const badPattern = /live|audio|tts|embed|imagen|veo|robotics|computer-use|aqa|bisect|custom/i;
+            const validModels = (listData.models || [])
+              .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+              .map(m => m.name.replace(/^models\//, ''))
+              .filter(n => !badPattern.test(n));
+            const flashModels = validModels.filter(n => /flash/i.test(n));
+            const proModels = validModels.filter(n => /pro/i.test(n));
+            const preferred = [...new Set([...modelOrder.filter(m => validModels.includes(m)), ...flashModels, ...proModels, ...validModels])];
+            if (preferred.length > 0) modelOrder = preferred.slice(0, 6);
+          } else {
+            const errJ = await listResp.json().catch(() => ({}));
+            if (listResp.status === 400 || listResp.status === 401 || listResp.status === 403) {
+              throw new Error(errJ?.error?.message || `API key rejected (HTTP ${listResp.status})`);
+            }
+          }
+        } catch (listErr) {
+          if (/rejected|API key|HTTP 40[013]/i.test(listErr.message)) throw listErr;
+        }
+
+        for (const model of modelOrder) {
+          usedModel = model;
+          resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: requestBody
+          });
+          if (resp.ok) break;
+          try {
+            const errJson = await resp.json();
+            lastErrText = `[${model}] ${errJson?.error?.message || 'HTTP ' + resp.status}`;
+          } catch {
+            lastErrText = `[${model}] HTTP ${resp.status}`;
+          }
+          // Try next model on 404 (not found / unavailable for this key)
+          if (resp.status !== 404 && resp.status !== 400) break;
+        }
+
+        if (!resp || !resp.ok) throw new Error(lastErrText || `API returned ${resp ? resp.status : 'error'}`);
+        const data = await resp.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const jsonMatch = text.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+        if (!jsonMatch) throw new Error('Could not parse AI response JSON.');
+        const parsed = JSON.parse(jsonMatch[0]);
+        const found = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
+
+        // Sort main body first so Kit Parent automatically gets the primary item
+        found.sort((a, b) => (b.isMainBody ? 1 : 0) - (a.isMainBody ? 1 : 0));
+
+        scanState.pins = found.map(f => {
+          let name = f.name || 'Detected Item';
+          let brand = f.brand || '';
+          let model = f.model || '';
+          let estValue = Number(f.estValue) || 0;
+          let category = f.category || 'Other';
+
+          // Cross-check with verified reference catalog for higher accuracy
+          const q = (name + ' ' + model).toLowerCase();
+          const ref = REFERENCE_CATALOG.find(r => (r.model && q.includes(r.model.toLowerCase())) || (r.name && q.includes(r.name.toLowerCase().slice(0, 14))));
+          if (ref) {
+            if (!brand) brand = ref.brand;
+            if (!model) model = ref.model;
+            if (!estValue) estValue = ref.estValue;
+            category = ref.category;
+          }
+
+          return {
+            id: uid('pin'),
+            xPct: Math.min(96, Math.max(4, Number(f.xPct) || 50)),
+            yPct: Math.min(96, Math.max(4, Number(f.yPct) || 50)),
+            name,
+            brand,
+            model,
+            serialNumber: f.serialNumber || '',
+            category,
+            condition: f.condition || 'Good',
+            estValue,
+            notes: f.notes || 'Auto-populated by AI Vision scan'
+          };
+        });
+
+        if (!Array.isArray(parsed)) {
+          if (parsed.suggestedMode === 'kit' || parsed.suggestedMode === 'single') {
+            document.getElementById('scan-import-mode').value = parsed.suggestedMode;
+            document.getElementById('scan-kit-name-wrap').classList.toggle('hidden', parsed.suggestedMode !== 'kit');
+            document.getElementById('scan-kit-target-wrap').classList.toggle('hidden', parsed.suggestedMode !== 'attach');
+          }
+          if (parsed.suggestedKitTitle) {
+            document.getElementById('scan-kit-name').value = parsed.suggestedKitTitle;
+          }
+        }
+
+        renderScanPins();
+        const serialsFound = scanState.pins.filter(p => p.serialNumber).length;
+        statusEl.className = 'text-xs font-semibold text-emerald-700';
+        statusEl.textContent = `AI populated ${scanState.pins.length} item(s) via ${usedModel}${serialsFound ? ` (${serialsFound} serial # read)` : ''}. Review fields and click "Add Tagged Items to Catalog".`;
+        showToast(`AI detected ${scanState.pins.length} item(s)!`, 'emerald');
+      } catch (err) {
+        statusEl.className = 'text-xs font-medium text-rose-600';
+        statusEl.textContent = `AI scan failed (${err.message}). Verify your Gemini API key or click directly on the frame to tag manually.`;
+      }
+    }
+
+    // =========================================================================
+    // TAB 3: MISSING INFO QUICK-FILL QUEUE
+    // =========================================================================
+    function renderMissingQueue() {
+      const entries = getAllMissingEntries();
+      const totalCheckable = state.items.reduce((s, i) => s + 1 + ((i.type === 'kit' && i.accessories) ? i.accessories.length : 0), 0);
+      const complete = Math.max(0, totalCheckable - entries.length);
+      const pct = totalCheckable === 0 ? 100 : Math.round((complete / totalCheckable) * 100);
+
+      document.getElementById('missing-progress-pct').textContent = pct + '%';
+      document.getElementById('missing-progress-bar').style.width = pct + '%';
+
+      const container = document.getElementById('missing-queue-list');
+      if (entries.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white border border-emerald-200 rounded-2xl p-10 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3"><i data-lucide="check-check" class="w-6 h-6"></i></div>
+            <h3 class="text-base font-bold text-slate-900">All catalog items are complete</h3>
+            <p class="text-sm text-slate-500 mt-1">Every standalone card and kit accessory has its serial number, model, and estimated value recorded.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = entries.map(entry => {
+        const obj = entry.accessory || entry.parentItem;
+        const isAcc = Boolean(entry.accessory);
+        const keyAttr = isAcc ? `data-parent="${entry.parentItem.id}" data-acc="${entry.accessory.id}"` : `data-parent="${entry.parentItem.id}" data-acc=""`;
+        return `
+          <div class="bg-white border border-amber-200 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center gap-4">
+            <div class="lg:w-64 shrink-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${isAcc ? 'bg-brand-100 text-brand-800' : 'bg-slate-100 text-slate-700'}">${isAcc ? 'Kit Accessory' : 'Main Card'}</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Missing: ${entry.missing.join(', ')}</span>
+              </div>
+              <h4 class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(obj.name)}</h4>
+              ${isAcc ? `<p class="text-[11px] text-slate-500">Part of: <strong>${escapeHtml(entry.parentItem.name)}</strong></p>` : ''}
+            </div>
+
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              <div class="space-y-1">
+                <input ${keyAttr} data-qf="serialNumber" value="${escapeHtml(obj.serialNumber)}" placeholder="Serial # (or N/A)" class="w-full px-2.5 py-2 text-xs font-mono border ${!obj.serialNumber ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200'} rounded-xl" />
+                <div class="flex items-center gap-1 flex-wrap">
+                  <label class="cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-50 hover:bg-brand-100 border border-brand-200 text-brand-700 text-[10px] font-semibold transition">
+                    <i data-lucide="camera" class="w-2.5 h-2.5"></i> S/N Photo
+                    <input ${keyAttr} data-qf-serial-photo="1" type="file" accept="image/*" capture="environment" class="hidden" />
+                  </label>
+                  <button type="button" ${keyAttr} data-qf-serial-na="1" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-[10px] font-semibold transition">N/A</button>
+                </div>
+              </div>
+              <input ${keyAttr} data-qf="model" value="${escapeHtml(obj.model)}" placeholder="Model / SKU" class="px-2.5 py-2 text-xs border ${!obj.model ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200'} rounded-xl" />
+              <input ${keyAttr} data-qf="estValue" type="number" step="0.01" value="${obj.estValue || ''}" placeholder="Est. Value ($)" class="px-2.5 py-2 text-xs border ${!(Number(obj.estValue) > 0) ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200'} rounded-xl" />
+              ${!isAcc ? `<input ${keyAttr} data-qf="location" value="${escapeHtml(obj.location)}" placeholder="Location (optional)" class="px-2.5 py-2 text-xs border border-slate-200 rounded-xl" />` : `<div class="hidden lg:flex items-center text-[11px] text-slate-400 px-2">Uses kit location</div>`}
+            </div>
+
+            <button ${keyAttr} data-qf-save="1" class="shrink-0 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xl transition">Save</button>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // TAB 4: INVENTORY BUILDER & GOOGLE SHEETS EXPORT
+    // =========================================================================
+    function getInventoryRows() {
+      const scope = document.getElementById('inv-scope').value;
+      const expand = document.getElementById('inv-expand-kits').checked;
+
+      let pool = state.items.filter(item => {
+        if (scope === 'selected') return state.selectedIds.has(item.id);
+        if (scope === 'kits') return item.type === 'kit';
+        if (scope === 'missing') return getItemMissingCount(item) > 0;
+        return true;
+      });
+
+      const rows = [];
+      pool.forEach(item => {
+        const isKit = item.type === 'kit';
+        const miss = getMissingFields(item, false).join(', ');
+        rows.push({
+          rowType: isKit ? 'Kit Parent' : 'Single Item',
+          parentKit: isKit ? item.name : '',
+          name: item.name,
+          brand: item.brand || '',
+          model: item.model || '',
+          serial: item.serialNumber || '',
+          category: item.category || '',
+          location: item.location || '',
+          condition: item.condition || '',
+          qty: Number(item.qty) || 1,
+          unitValue: expand ? (Number(item.estValue) || 0) : getItemTotalValue(item) / (Number(item.qty) || 1),
+          totalValue: expand ? (Number(item.estValue) || 0) * (Number(item.qty) || 1) : getItemTotalValue(item),
+          purchasePrice: Number(item.purchasePrice) || 0,
+          missing: miss,
+          url: item.url || ''
+        });
+
+        if (isKit && expand && Array.isArray(item.accessories)) {
+          item.accessories.forEach(acc => {
+            rows.push({
+              rowType: 'Kit Accessory',
+              parentKit: item.name,
+              name: acc.name,
+              brand: acc.brand || '',
+              model: acc.model || '',
+              serial: acc.serialNumber || '',
+              category: item.category || '',
+              location: item.location || '',
+              condition: acc.condition || 'Good',
+              qty: Number(acc.qty) || 1,
+              unitValue: Number(acc.estValue) || 0,
+              totalValue: (Number(acc.estValue) || 0) * (Number(acc.qty) || 1),
+              purchasePrice: 0,
+              missing: getMissingFields(acc, true).join(', '),
+              url: ''
+            });
+          });
+        }
+      });
+
+      return rows;
+    }
+
+    function renderInventoryView() {
+      const title = document.getElementById('inv-title').value.trim() || 'Inventory Report';
+      const rows = getInventoryRows();
+      const totalVal = rows.reduce((s, r) => s + r.totalValue, 0);
+      const totalUnits = rows.reduce((s, r) => s + r.qty, 0);
+      const missingCount = rows.filter(r => r.missing).length;
+
+      document.getElementById('report-display-title').textContent = title;
+      document.getElementById('report-display-meta').textContent = `${rows.length} row(s) · ${totalUnits} unit(s) · Updated ${new Date().toLocaleDateString()}`;
+      document.getElementById('report-total-val').textContent = fmtMoney(totalVal);
+
+      // Category aggregation
+      const catTotals = {};
+      rows.forEach(r => {
+        const c = r.category || 'Other';
+        catTotals[c] = (catTotals[c] || 0) + r.totalValue;
+      });
+      const catLabels = Object.keys(catTotals);
+      const catValues = catLabels.map(k => catTotals[k]);
+
+      // Summary tiles
+      document.getElementById('report-summary-tiles').innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] uppercase text-slate-400 font-semibold">Report Rows</div><div class="text-xl font-bold text-slate-900 mt-0.5 tabular-nums">${rows.length}</div></div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] uppercase text-slate-400 font-semibold">Total Units</div><div class="text-xl font-bold text-slate-900 mt-0.5 tabular-nums">${totalUnits}</div></div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] uppercase text-slate-400 font-semibold">Incomplete Rows</div><div class="text-xl font-bold ${missingCount ? 'text-amber-600' : 'text-emerald-600'} mt-0.5 tabular-nums">${missingCount}</div></div>
+        ${catLabels.slice(0, 3).map((c, i) => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] uppercase text-slate-400 font-semibold truncate">${escapeHtml(c)}</div><div class="text-sm font-bold text-emerald-700 mt-1 tabular-nums">${fmtMoney(catValues[i])}</div></div>`).join('')}
+      `;
+
+      // Table rows
+      document.getElementById('report-table-body').innerHTML = rows.length === 0
+        ? '<tr><td colspan="9" class="py-8 text-center text-slate-400">No items match this inventory scope.</td></tr>'
+        : rows.map(r => `
+          <tr class="${r.rowType === 'Kit Accessory' ? 'bg-slate-50/70' : ''}">
+            <td class="py-2 px-3 font-medium ${r.rowType === 'Kit Parent' ? 'text-brand-700' : r.rowType === 'Kit Accessory' ? 'text-slate-500' : 'text-slate-700'}">${r.rowType}</td>
+            <td class="py-2 px-3 text-slate-500">${escapeHtml(r.parentKit || '—')}</td>
+            <td class="py-2 px-3 font-semibold text-slate-900">${r.rowType === 'Kit Accessory' ? '↳ ' : ''}${escapeHtml(r.name)}</td>
+            <td class="py-2 px-3 text-slate-600">${escapeHtml([r.brand, r.model].filter(Boolean).join(' · ') || '—')}</td>
+            <td class="py-2 px-3 font-mono ${r.serial ? 'text-slate-700' : 'text-amber-700 font-semibold'}">${escapeHtml(r.serial || 'Missing')}</td>
+            <td class="py-2 px-3 text-slate-600">${escapeHtml(r.location || '—')}</td>
+            <td class="py-2 px-3 text-right tabular-nums">${r.qty}</td>
+            <td class="py-2 px-3 text-right font-semibold text-emerald-700 tabular-nums">${fmtMoney(r.totalValue)}</td>
+            <td class="py-2 px-3">${r.missing ? `<span class="text-amber-700 font-semibold">${escapeHtml(r.missing)}</span>` : '<span class="text-emerald-700">Complete</span>'}</td>
+          </tr>
+        `).join('');
+
+      // Chart.js Category Doughnut
+      const ctx = document.getElementById('inv-category-chart').getContext('2d');
+      if (categoryChart) categoryChart.destroy();
+      const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6', '#64748b'];
+      categoryChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: catLabels.length ? catLabels : ['No Data'],
+          datasets: [{
+            data: catValues.length ? catValues : [1],
+            backgroundColor: catValues.length ? palette.slice(0, catLabels.length) : ['#e2e8f0'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
+          }
+        }
+      });
+
+      // Saved inventories strip
+      const wrap = document.getElementById('saved-inventories-wrap');
+      const listEl = document.getElementById('saved-inventories-list');
+      if (state.savedInventories.length === 0) {
+        wrap.classList.add('hidden');
+      } else {
+        wrap.classList.remove('hidden');
+        listEl.innerHTML = state.savedInventories.map(inv => `
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <span class="font-semibold text-slate-800">${escapeHtml(inv.title)}</span>
+            <span class="text-slate-400">· ${fmtMoney(inv.totalValue)} (${inv.rowCount} rows)</span>
+            <button data-delete-inv="${inv.id}" class="text-slate-400 hover:text-rose-600" title="Remove snapshot"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+          </div>
+        `).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function rowsToDelimited(rows, sep = ',') {
+      const headers = ['Row Type', 'Parent Kit', 'Item Name', 'Brand', 'Model', 'Serial Number', 'Category', 'Location', 'Condition', 'Qty', 'Unit Value', 'Total Value', 'Purchase Price', 'Missing Info', 'Source URL'];
+      const esc = val => {
+        const str = String(val ?? '');
+        if (sep === '\t') return str.replace(/[\t\r\n]+/g, ' ');
+        return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+      };
+      const lines = [headers.join(sep)];
+      rows.forEach(r => {
+        lines.push([r.rowType, r.parentKit, r.name, r.brand, r.model, r.serial, r.category, r.location, r.condition, r.qty, r.unitValue.toFixed(2), r.totalValue.toFixed(2), r.purchasePrice.toFixed(2), r.missing, r.url].map(esc).join(sep));
+      });
+      return lines.join('\n');
+    }
+
+    async function copyTextSafe(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      }
+    }
+
+    // =========================================================================
+    // MODAL: ADD / EDIT ITEM OR KIT
+    // =========================================================================
+    function openItemModal(itemId = null, forceType = null) {
+      const isEdit = Boolean(itemId);
+      const item = isEdit ? state.items.find(i => i.id === itemId) : null;
+
+      document.getElementById('modal-title').textContent = isEdit ? `Edit ${item.type === 'kit' ? 'Multi-Item Kit' : 'Item Card'}` : (forceType === 'kit' ? 'New Multi-Item Kit / Rig Card' : 'Add Item or Kit');
+      document.getElementById('f-id').value = item ? item.id : '';
+      document.getElementById('f-name').value = item ? item.name : '';
+      document.getElementById('f-brand').value = item ? item.brand || '' : '';
+      document.getElementById('f-model').value = item ? item.model || '' : '';
+      document.getElementById('f-serial').value = item ? item.serialNumber || '' : '';
+      document.getElementById('f-category').value = item ? item.category || 'Camera & Cinema' : 'Camera & Cinema';
+      document.getElementById('f-location').value = item ? item.location || '' : '';
+      document.getElementById('f-condition').value = item ? item.condition || 'Good' : 'Good';
+      document.getElementById('f-purchase').value = item && item.purchasePrice ? item.purchasePrice : '';
+      document.getElementById('f-value').value = item && item.estValue ? item.estValue : '';
+      document.getElementById('f-qty').value = item ? (item.qty || 1) : 1;
+      document.getElementById('f-date').value = item ? (item.purchaseDate || '') : '';
+      document.getElementById('f-url').value = item ? (item.url || '') : '';
+      document.getElementById('f-notes').value = item ? (item.notes || '') : '';
+      document.getElementById('f-lookup-input').value = '';
+      document.getElementById('f-lookup-results').classList.add('hidden');
+      document.getElementById('f-paste-snippet').value = '';
+
+      modalState.type = forceType || (item ? item.type : 'single');
+      modalState.photo = item ? (item.photo || null) : null;
+      modalState.accessories = item && Array.isArray(item.accessories) ? cloneObj(item.accessories) : [];
+
+      document.getElementById('btn-delete-item').classList.toggle('hidden', !isEdit);
+      updateModalTypeUI();
+      updateModalPhotoUI();
+      updateModalLiveSearchLinks();
+      renderModalAccessories();
+
+      document.getElementById('item-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function updateModalTypeUI() {
+      const isKit = modalState.type === 'kit';
+      const bSingle = document.getElementById('f-type-single');
+      const bKit = document.getElementById('f-type-kit');
+      bSingle.className = !isKit ? 'py-2 px-3 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm flex items-center justify-center gap-1.5' : 'py-2 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5';
+      bKit.className = isKit ? 'py-2 px-3 rounded-lg text-sm font-semibold bg-brand-600 text-white shadow-sm flex items-center justify-center gap-1.5' : 'py-2 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5';
+      document.getElementById('kit-editor-section').classList.toggle('hidden', !isKit);
+    }
+
+    function updateModalPhotoUI() {
+      const preview = document.getElementById('f-photo-preview');
+      const btnRem = document.getElementById('btn-remove-photo');
+      const btnSave = document.getElementById('btn-save-modal-photo');
+      if (modalState.photo) {
+        preview.innerHTML = `<img src="${modalState.photo}" class="w-full h-full object-cover" />`;
+        btnRem.classList.remove('hidden');
+        if (btnSave) btnSave.classList.remove('hidden');
+      } else {
+        preview.innerHTML = '<i data-lucide="image" class="w-6 h-6"></i>';
+        btnRem.classList.add('hidden');
+        if (btnSave) btnSave.classList.add('hidden');
+        lucide.createIcons();
+      }
+    }
+
+    function updateModalLiveSearchLinks() {
+      const name = document.getElementById('f-name').value.trim();
+      const model = document.getElementById('f-model').value.trim();
+      const q = encodeURIComponent([name, model].filter(Boolean).join(' ') || 'camera gear');
+      document.getElementById('modal-live-search-links').innerHTML = `
+        <a href="https://www.google.com/search?tbm=shop&q=${q}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:border-brand-400 hover:text-brand-700">Google Shopping</a>
+        <a href="https://www.bhphotovideo.com/c/search?Ntt=${q}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:border-brand-400 hover:text-brand-700">B&amp;H Photo</a>
+        <a href="https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:border-brand-400 hover:text-brand-700">eBay Sold</a>
+      `;
+    }
+
+    function renderModalAccessories() {
+      const wrap = document.getElementById('kit-accessories-list');
+      const total = modalState.accessories.reduce((s, a) => s + (Number(a.estValue) || 0) * (Number(a.qty) || 1), 0);
+      document.getElementById('kit-acc-total').textContent = fmtMoney(total);
+
+      if (modalState.accessories.length === 0) {
+        wrap.innerHTML = '<div class="text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl p-4 text-center">No accessories added yet. Click "+ Add Accessory" to attach monitors, handles, batteries, or lenses.</div>';
+        return;
+      }
+
+      wrap.innerHTML = modalState.accessories.map((acc, idx) => `
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+            <input data-acc-idx="${idx}" data-acc-field="name" value="${escapeHtml(acc.name)}" placeholder="Accessory name (e.g., Monitor)" class="sm:col-span-4 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+            <input data-acc-idx="${idx}" data-acc-field="model" value="${escapeHtml(acc.model || '')}" placeholder="Brand / Model" class="sm:col-span-3 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+            <input data-acc-idx="${idx}" data-acc-field="serialNumber" value="${escapeHtml(acc.serialNumber || '')}" placeholder="Serial # (or N/A)" class="sm:col-span-2 px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg" />
+            <input data-acc-idx="${idx}" data-acc-field="estValue" type="number" step="0.01" value="${acc.estValue || ''}" placeholder="$ Value" class="sm:col-span-2 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+            <button type="button" data-acc-remove="${idx}" class="sm:col-span-1 p-1.5 text-slate-400 hover:text-rose-600 rounded-lg justify-self-end" title="Remove"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10px] text-slate-400 font-medium">Serial # helper:</span>
+            <label class="cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-50 hover:bg-brand-100 border border-brand-200 text-brand-700 text-[10px] font-semibold transition">
+              <i data-lucide="camera" class="w-2.5 h-2.5"></i> Scan S/N Photo
+              <input data-acc-serial-photo="${idx}" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <button type="button" data-acc-serial-na="${idx}" class="px-2 py-0.5 rounded-md bg-white hover:bg-slate-200 border border-slate-200 text-slate-700 text-[10px] font-semibold transition">N/A</button>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // EVENT BINDINGS
+    // =========================================================================
+    function initEvents() {
+      // Nav Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Departments Tab Events
+      document.getElementById('btn-add-dept').addEventListener('click', () => {
+        const inp = document.getElementById('new-dept-input');
+        const name = inp.value.trim();
+        if (!name) return;
+        const existing = getAllDepartments().find(d => d.toLowerCase() === name.toLowerCase());
+        if (existing) {
+          showToast(`Department "${existing}" already exists.`, 'amber');
+          return;
+        }
+        state.customDepartments.push(name);
+        inp.value = '';
+        saveState();
+        syncCategorySelectOptions();
+        renderDepartmentsView();
+        showToast(`Added department "${name}".`, 'emerald');
+      });
+
+      document.getElementById('departments-grid').addEventListener('click', e => {
+        const filterBtn = e.target.closest('[data-dept-filter]');
+        if (filterBtn) {
+          const dept = filterBtn.dataset.deptFilter;
+          updateFilterDropdowns();
+          const sel = document.getElementById('filter-category');
+          if (![...sel.options].some(o => o.value === dept)) {
+            const opt = document.createElement('option');
+            opt.value = dept;
+            opt.textContent = dept;
+            sel.appendChild(opt);
+          }
+          sel.value = dept;
+          switchTab('catalog');
+          renderCatalog();
+          return;
+        }
+        const addBtn = e.target.closest('[data-dept-add]');
+        if (addBtn) {
+          const dept = addBtn.dataset.deptAdd;
+          openItemModal();
+          syncCategorySelectOptions();
+          document.getElementById('f-category').value = dept;
+        }
+      });
+
+      // Banner
+      document.getElementById('btn-dismiss-banner').addEventListener('click', () => {
+        state.bannerDismissed = true;
+        saveState();
+        renderBanner();
+      });
+      document.getElementById('btn-clear-samples').addEventListener('click', () => {
+        openConfirm('Clear All Catalog Items?', 'This removes all current cards from your browser so you can start completely fresh.', () => {
+          state.items = [];
+          state.selectedIds.clear();
+          state.bannerDismissed = true;
+          saveState();
+          renderAll();
+          showToast('Catalog cleared.', 'slate');
+        });
+      });
+
+      // Filters & View Toggles
+      ['filter-search', 'filter-category', 'filter-location', 'filter-type', 'filter-sort'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener(id === 'filter-search' ? 'input' : 'change', renderCatalog);
+      });
+      document.getElementById('toggle-missing-only').addEventListener('click', () => {
+        state.missingOnly = !state.missingOnly;
+        renderCatalog();
+      });
+      document.getElementById('kpi-missing-card').addEventListener('click', () => switchTab('missing'));
+      document.getElementById('view-btn-cards').addEventListener('click', () => { state.viewMode = 'cards'; renderCatalog(); });
+      document.getElementById('view-btn-table').addEventListener('click', () => { state.viewMode = 'table'; renderCatalog(); });
+      document.getElementById('btn-empty-reset').addEventListener('click', () => {
+        document.getElementById('filter-search').value = '';
+        document.getElementById('filter-category').value = 'all';
+        document.getElementById('filter-location').value = 'all';
+        document.getElementById('filter-type').value = 'all';
+        state.missingOnly = false;
+        renderCatalog();
+      });
+      document.getElementById('btn-empty-add').addEventListener('click', () => openItemModal());
+      document.getElementById('btn-open-add').addEventListener('click', () => openItemModal());
+      document.getElementById('btn-add-kit-quick').addEventListener('click', () => openItemModal(null, 'kit'));
+
+      // Selection bar
+      document.getElementById('btn-clear-selection').addEventListener('click', () => {
+        state.selectedIds.clear();
+        renderCatalog();
+      });
+      document.getElementById('btn-send-selected-inventory').addEventListener('click', () => {
+        document.getElementById('inv-scope').value = 'selected';
+        switchTab('inventory');
+      });
+      document.getElementById('table-select-all').addEventListener('change', e => {
+        const filtered = getFilteredItems();
+        filtered.forEach(i => e.target.checked ? state.selectedIds.add(i.id) : state.selectedIds.delete(i.id));
+        renderCatalog();
+      });
+
+      // Delegated Catalog actions
+      document.getElementById('view-catalog').addEventListener('click', e => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        if (action === 'edit') openItemModal(id);
+        if (action === 'toggle-kit') {
+          state.expandedKits.has(id) ? state.expandedKits.delete(id) : state.expandedKits.add(id);
+          renderCatalog();
+        }
+        if (action === 'to-kit') {
+          const item = state.items.find(i => i.id === id);
+          if (item) {
+            item.type = 'kit';
+            item.accessories = item.accessories || [];
+            item.updatedAt = Date.now();
+            state.expandedKits.add(id);
+            saveState();
+            renderAll();
+            showToast('Converted to Multi-Item Kit Card — add accessories now.', 'emerald');
+            openItemModal(id, 'kit');
+          }
+        }
+        if (action === 'save-photo') {
+          const item = state.items.find(i => i.id === id);
+          if (item && item.photo) savePhotoToDevice(item.photo, item.name);
+        }
+        if (action === 'duplicate') {
+          const item = state.items.find(i => i.id === id);
+          if (item) {
+            const copy = cloneObj(item);
+            copy.id = uid('item');
+            copy.name = item.name + ' (Copy)';
+            copy.serialNumber = '';
+            copy.updatedAt = Date.now();
+            state.items.unshift(copy);
+            saveState();
+            renderAll();
+            showToast('Card duplicated (serial cleared).', 'slate');
+          }
+        }
+      });
+
+      document.getElementById('view-catalog').addEventListener('change', e => {
+        if (e.target.dataset.action === 'select') {
+          const id = e.target.dataset.id;
+          e.target.checked ? state.selectedIds.add(id) : state.selectedIds.delete(id);
+          renderCatalog();
+        }
+      });
+
+      // Modal events
+      document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('item-modal').classList.add('hidden'));
+      document.getElementById('btn-cancel-modal').addEventListener('click', () => document.getElementById('item-modal').classList.add('hidden'));
+      document.getElementById('f-type-single').addEventListener('click', () => { modalState.type = 'single'; updateModalTypeUI(); });
+      document.getElementById('f-type-kit').addEventListener('click', () => { modalState.type = 'kit'; updateModalTypeUI(); });
+      document.getElementById('f-name').addEventListener('input', updateModalLiveSearchLinks);
+      document.getElementById('f-model').addEventListener('input', updateModalLiveSearchLinks);
+
+      // Reference catalog autocomplete
+      document.getElementById('f-lookup-input').addEventListener('input', e => {
+        const q = e.target.value.trim().toLowerCase();
+        const box = document.getElementById('f-lookup-results');
+        if (!q) { box.classList.add('hidden'); return; }
+        const matches = REFERENCE_CATALOG.filter(r => (r.name + ' ' + r.brand + ' ' + r.model).toLowerCase().includes(q));
+        if (matches.length === 0) {
+          box.innerHTML = '<div class="p-3 text-xs text-slate-400">No local match — click Google Shopping / B&amp;H Photo above for live prices.</div>';
+        } else {
+          box.innerHTML = matches.map((m, i) => `
+            <button type="button" data-ref-idx="${REFERENCE_CATALOG.indexOf(m)}" class="w-full text-left px-3 py-2 hover:bg-brand-50 border-b border-slate-100 last:border-0 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(m.name)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(m.brand)} · ${escapeHtml(m.model)}</div>
+              </div>
+              <span class="text-xs font-bold text-emerald-700 shrink-0">${fmtMoney(m.estValue)}</span>
+            </button>
+          `).join('');
+        }
+        box.classList.remove('hidden');
+      });
+
+      document.getElementById('f-lookup-results').addEventListener('click', e => {
+        const btn = e.target.closest('[data-ref-idx]');
+        if (!btn) return;
+        const m = REFERENCE_CATALOG[Number(btn.dataset.refIdx)];
+        if (m) {
+          document.getElementById('f-name').value = m.name;
+          document.getElementById('f-brand').value = m.brand;
+          document.getElementById('f-model').value = m.model;
+          document.getElementById('f-category').value = m.category;
+          document.getElementById('f-purchase').value = m.purchasePrice;
+          document.getElementById('f-value').value = m.estValue;
+          document.getElementById('f-url').value = m.url;
+          document.getElementById('f-notes').value = m.notes;
+          document.getElementById('f-lookup-results').classList.add('hidden');
+          document.getElementById('f-lookup-input').value = '';
+          updateModalLiveSearchLinks();
+          showToast(`Auto-filled ${m.name}`, 'emerald');
+        }
+      });
+
+      // Extract $price from pasted snippet
+      document.getElementById('btn-extract-snippet').addEventListener('click', () => {
+        const txt = document.getElementById('f-paste-snippet').value;
+        const priceMatch = txt.match(/\$\s?([\d,]+(?:\.\d{1,2})?)/);
+        if (priceMatch) {
+          const val = parseFloat(priceMatch[1].replace(/,/g, ''));
+          document.getElementById('f-value').value = val;
+          if (!document.getElementById('f-purchase').value) document.getElementById('f-purchase').value = val;
+          showToast(`Extracted price: ${fmtMoney(val)}`, 'emerald');
+        } else {
+          showToast('No dollar amount found in pasted text.', 'amber');
+        }
+      });
+
+      // Modal Main Serial # Photo OCR & N/A
+      document.getElementById('btn-f-serial-na').addEventListener('click', () => {
+        document.getElementById('f-serial').value = 'N/A';
+        document.getElementById('f-serial-scan-status').textContent = 'Marked N/A';
+        showToast('Serial number marked N/A (will not show as missing).', 'slate');
+      });
+      document.getElementById('f-serial-photo-input').addEventListener('change', async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const st = document.getElementById('f-serial-scan-status');
+        st.textContent = 'Reading serial #...';
+        try {
+          const res = await readSerialFromPhotoFile(file);
+          if (res.serialNumber) {
+            document.getElementById('f-serial').value = res.serialNumber;
+            if (res.model && !document.getElementById('f-model').value.trim()) {
+              document.getElementById('f-model').value = res.model;
+            }
+            st.textContent = `Found: ${res.serialNumber}`;
+            showToast(`Serial # read: ${res.serialNumber}`, 'emerald');
+          } else {
+            st.textContent = 'No serial visible — try closer or tap N/A.';
+            showToast('No readable serial number found in that photo.', 'amber');
+          }
+        } catch (err) {
+          st.textContent = err.message;
+          showToast(err.message, 'amber');
+        }
+        e.target.value = '';
+      });
+
+            // Modal Photo Upload
+      document.getElementById('f-photo-input').addEventListener('change', async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          modalState.photo = await readAndCompressImage(file, 700, 0.75);
+          updateModalPhotoUI();
+        } catch {
+          showToast('Could not read image.', 'rose');
+        }
+        e.target.value = '';
+      });
+      document.getElementById('btn-save-modal-photo').addEventListener('click', () => {
+        if (modalState.photo) savePhotoToDevice(modalState.photo, document.getElementById('f-name').value.trim() || 'geargrid-item');
+      });
+      document.getElementById('btn-remove-photo').addEventListener('click', () => {
+        modalState.photo = null;
+        updateModalPhotoUI();
+      });
+
+      // Modal Accessories CRUD
+      document.getElementById('btn-add-accessory').addEventListener('click', () => {
+        modalState.accessories.push({ id: uid('acc'), name: '', brand: '', model: '', serialNumber: '', estValue: 0, qty: 1, condition: 'Good', notes: '' });
+        renderModalAccessories();
+      });
+      document.getElementById('kit-accessories-list').addEventListener('input', e => {
+        const idx = e.target.dataset.accIdx;
+        const field = e.target.dataset.accField;
+        if (idx === undefined || !field) return;
+        modalState.accessories[idx][field] = field === 'estValue' ? (parseFloat(e.target.value) || 0) : e.target.value;
+        const total = modalState.accessories.reduce((s, a) => s + (Number(a.estValue) || 0) * (Number(a.qty) || 1), 0);
+        document.getElementById('kit-acc-total').textContent = fmtMoney(total);
+      });
+      document.getElementById('kit-accessories-list').addEventListener('click', e => {
+        const naBtn = e.target.closest('[data-acc-serial-na]');
+        if (naBtn) {
+          const idx = Number(naBtn.dataset.accSerialNa);
+          modalState.accessories[idx].serialNumber = 'N/A';
+          renderModalAccessories();
+          showToast('Accessory serial # marked N/A.', 'slate');
+          return;
+        }
+        const btn = e.target.closest('[data-acc-remove]');
+        if (!btn) return;
+        modalState.accessories.splice(Number(btn.dataset.accRemove), 1);
+        renderModalAccessories();
+      });
+      document.getElementById('kit-accessories-list').addEventListener('change', async e => {
+        const idxStr = e.target.dataset.accSerialPhoto;
+        if (idxStr === undefined) return;
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const idx = Number(idxStr);
+        showToast('Reading accessory serial # from photo...', 'slate');
+        try {
+          const res = await readSerialFromPhotoFile(file);
+          if (res.serialNumber) {
+            modalState.accessories[idx].serialNumber = res.serialNumber;
+            if (res.model && !modalState.accessories[idx].model) modalState.accessories[idx].model = res.model;
+            renderModalAccessories();
+            showToast(`Serial # read: ${res.serialNumber}`, 'emerald');
+          } else {
+            showToast('No readable serial # found — try a closer shot or tap N/A.', 'amber');
+          }
+        } catch (err) {
+          showToast(err.message, 'amber');
+        }
+        e.target.value = '';
+      });
+
+      // Save Form
+      document.getElementById('item-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const existingId = document.getElementById('f-id').value;
+        const obj = {
+          id: existingId || uid(modalState.type === 'kit' ? 'kit' : 'item'),
+          type: modalState.type,
+          name: document.getElementById('f-name').value.trim(),
+          brand: document.getElementById('f-brand').value.trim(),
+          model: document.getElementById('f-model').value.trim(),
+          serialNumber: document.getElementById('f-serial').value.trim(),
+          category: document.getElementById('f-category').value,
+          location: document.getElementById('f-location').value.trim(),
+          condition: document.getElementById('f-condition').value,
+          purchasePrice: parseFloat(document.getElementById('f-purchase').value) || 0,
+          estValue: parseFloat(document.getElementById('f-value').value) || 0,
+          qty: Math.max(1, parseInt(document.getElementById('f-qty').value, 10) || 1),
+          purchaseDate: document.getElementById('f-date').value,
+          url: document.getElementById('f-url').value.trim(),
+          notes: document.getElementById('f-notes').value.trim(),
+          photo: modalState.photo,
+          updatedAt: Date.now(),
+          accessories: modalState.type === 'kit' ? modalState.accessories.filter(a => a.name.trim()) : []
+        };
+
+        if (existingId) {
+          const idx = state.items.findIndex(i => i.id === existingId);
+          if (idx >= 0) state.items[idx] = obj;
+          showToast('Card updated.', 'emerald');
+        } else {
+          state.items.unshift(obj);
+          if (obj.type === 'kit') state.expandedKits.add(obj.id);
+          showToast('Card added to catalog.', 'emerald');
+        }
+        saveState();
+        document.getElementById('item-modal').classList.add('hidden');
+        renderAll();
+      });
+
+      document.getElementById('btn-delete-item').addEventListener('click', () => {
+        const id = document.getElementById('f-id').value;
+        if (!id) return;
+        openConfirm('Delete this Card?', 'This permanently removes this card and any attached accessories from your catalog.', () => {
+          state.items = state.items.filter(i => i.id !== id);
+          state.selectedIds.delete(id);
+          saveState();
+          document.getElementById('item-modal').classList.add('hidden');
+          renderAll();
+          showToast('Card deleted.', 'slate');
+        });
+      });
+
+      // Confirm modal
+      document.getElementById('confirm-cancel').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('confirm-ok').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        if (confirmCallback) confirmCallback();
+        confirmCallback = null;
+      });
+
+      // Scan Tab Events
+      document.getElementById('scan-photo-input').addEventListener('change', async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        document.getElementById('scan-video-box').classList.add('hidden');
+        const url = await readAndCompressImage(file, 1000, 0.8);
+        loadScanImage(url);
+        if (document.getElementById('auto-save-photos').checked) {
+          savePhotoToDevice(url, 'geargrid-scan-' + new Date().toISOString().slice(0, 10));
+        }
+        if (document.getElementById('ai-auto-scan').checked && document.getElementById('ai-api-key').value.trim()) {
+          runAiVisionScan([url]);
+        } else {
+          showToast('Photo loaded — click "AI Scan Photo / Frame" or click items to tag manually.', 'emerald');
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('scan-video-input').addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const vid = document.getElementById('scan-video-player');
+        vid.src = URL.createObjectURL(file);
+        document.getElementById('scan-video-box').classList.remove('hidden');
+        showToast('Video loaded — scrub to a clear frame and click Capture Current Frame.', 'slate');
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-capture-frame').addEventListener('click', () => {
+        const vid = document.getElementById('scan-video-player');
+        if (!vid.videoWidth) { showToast('Play or scrub the video slightly first so a frame is ready.', 'amber'); return; }
+        const c = document.createElement('canvas');
+        c.width = Math.min(1000, vid.videoWidth);
+        c.height = Math.round(vid.videoHeight * (c.width / vid.videoWidth));
+        c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+        loadScanImage(c.toDataURL('image/jpeg', 0.8));
+        showToast('Frame captured! Click items in the frame to tag & record serial #s.', 'emerald');
+      });
+
+      document.getElementById('scan-frame-img').addEventListener('click', e => {
+        const rect = e.target.getBoundingClientRect();
+        const xPct = Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10;
+        const yPct = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10;
+        scanState.pins.push({ id: uid('pin'), xPct, yPct, name: '', brand: '', model: '', serialNumber: '', estValue: 0, notes: 'Tagged from photo/video frame' });
+        renderScanPins();
+      });
+
+      document.getElementById('btn-clear-pins').addEventListener('click', () => { scanState.pins = []; renderScanPins(); });
+      document.getElementById('btn-scan-add-row').addEventListener('click', () => {
+        scanState.pins.push({ id: uid('pin'), xPct: null, yPct: null, name: '', brand: '', model: '', serialNumber: '', estValue: 0, notes: '' });
+        renderScanPins();
+      });
+
+      document.getElementById('scan-import-mode').addEventListener('change', e => {
+        document.getElementById('scan-kit-name-wrap').classList.toggle('hidden', e.target.value !== 'kit');
+        document.getElementById('scan-kit-target-wrap').classList.toggle('hidden', e.target.value !== 'attach');
+      });
+
+      document.getElementById('scan-pins-list').addEventListener('input', e => {
+        const pid = e.target.dataset.pinId;
+        const field = e.target.dataset.pinField;
+        if (!pid || !field) return;
+        const p = scanState.pins.find(x => x.id === pid);
+        if (p) p[field] = field === 'estValue' ? (parseFloat(e.target.value) || 0) : e.target.value;
+      });
+
+      document.getElementById('scan-pins-list').addEventListener('change', async e => {
+        const pid = e.target.dataset.pinSerialPhoto;
+        if (!pid) return;
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const p = scanState.pins.find(x => x.id === pid);
+        const st = document.querySelector(`[data-pin-serial-status="${pid}"]`);
+        if (!p) return;
+        if (st) st.textContent = 'Reading S/N...';
+        try {
+          const res = await readSerialFromPhotoFile(file);
+          if (res.serialNumber) {
+            p.serialNumber = res.serialNumber;
+            if (res.model && !p.model) p.model = res.model;
+            renderScanPins();
+            showToast(`Serial # read: ${res.serialNumber}`, 'emerald');
+          } else {
+            if (st) st.textContent = 'Not readable — try closer or N/A';
+            showToast('No readable serial # found in photo.', 'amber');
+          }
+        } catch (err) {
+          if (st) st.textContent = err.message;
+          showToast(err.message, 'amber');
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('scan-pins-list').addEventListener('click', e => {
+        const naBtn = e.target.closest('[data-pin-serial-na]');
+        if (naBtn) {
+          const p = scanState.pins.find(x => x.id === naBtn.dataset.pinSerialNa);
+          if (p) {
+            p.serialNumber = 'N/A';
+            renderScanPins();
+            showToast('Serial # marked N/A.', 'slate');
+          }
+          return;
+        }
+        const rem = e.target.closest('[data-remove-pin]');
+        if (rem) {
+          scanState.pins = scanState.pins.filter(p => p.id !== rem.dataset.removePin);
+          renderScanPins();
+          return;
+        }
+        const lkp = e.target.closest('[data-lookup-pin]');
+        if (lkp) {
+          const p = scanState.pins.find(x => x.id === lkp.dataset.lookupPin);
+          if (!p) return;
+          const q = (p.name + ' ' + p.model).trim().toLowerCase();
+          const match = REFERENCE_CATALOG.find(r => (r.name + ' ' + r.model).toLowerCase().includes(q) || (q && r.name.toLowerCase().split(' ').some(w => w.length > 3 && q.includes(w))));
+          if (match) {
+            p.name = match.name;
+            p.brand = match.brand;
+            p.model = match.model;
+            p.estValue = match.estValue;
+            renderScanPins();
+            showToast(`Matched ${match.name} (${fmtMoney(match.estValue)})`, 'emerald');
+          } else {
+            showToast('No local reference match — add value manually or use Price Lookup after saving.', 'amber');
+          }
+        }
+      });
+
+      document.getElementById('btn-save-ai-key').addEventListener('click', () => {
+        const k = document.getElementById('ai-api-key').value.trim();
+        try { k ? localStorage.setItem(AI_KEY_STORAGE, k) : localStorage.removeItem(AI_KEY_STORAGE); } catch {}
+        updateAiStatusPill();
+        showToast(k ? 'Gemini API key saved locally — AI Vision is ready!' : 'API key cleared.', 'emerald');
+      });
+      document.getElementById('btn-test-ai-key').addEventListener('click', async () => {
+        const rawKey = document.getElementById('ai-api-key').value.replace(/[\s"']+/g, '');
+        const statusEl = document.getElementById('ai-scan-status');
+        statusEl.classList.remove('hidden');
+        if (!rawKey) {
+          statusEl.className = 'text-xs font-semibold text-amber-800';
+          statusEl.textContent = 'Paste your Gemini API key first.';
+          return;
+        }
+        statusEl.className = 'text-xs font-semibold text-brand-700';
+        statusEl.textContent = 'Checking API key & live models...';
+        try {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(rawKey)}`);
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j?.error?.message || `HTTP ${r.status}`);
+          const models = (j.models || [])
+            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+            .map(m => m.name.replace(/^models\//, ''))
+            .filter(n => !/live|audio|tts|embed|imagen|veo/i.test(n));
+          statusEl.className = 'text-xs font-semibold text-emerald-700';
+          statusEl.textContent = `Key valid! Found ${models.length} compatible model(s), starting with: ${models.slice(0, 3).join(', ')}.`;
+        } catch (err) {
+          statusEl.className = 'text-xs font-medium text-rose-600';
+          statusEl.textContent = `Key check failed: ${err.message}`;
+        }
+      });
+      document.getElementById('btn-run-ai-scan').addEventListener('click', () => runAiVisionScan());
+      document.getElementById('btn-ai-scan-video').addEventListener('click', async () => {
+        const vid = document.getElementById('scan-video-player');
+        const statusEl = document.getElementById('ai-scan-status');
+        statusEl.classList.remove('hidden');
+        try {
+          statusEl.className = 'text-xs font-semibold text-brand-700';
+          statusEl.textContent = 'Extracting 5 keyframes across your video...';
+          const frames = await extractVideoKeyframes(vid, 5);
+          loadScanImage(frames[0]);
+          await runAiVisionScan(frames);
+        } catch (err) {
+          statusEl.className = 'text-xs font-medium text-amber-700';
+          statusEl.textContent = err.message || 'Could not extract video frames.';
+        }
+      });
+
+      document.getElementById('btn-scan-commit').addEventListener('click', () => {
+        const valid = scanState.pins.filter(p => p.name.trim());
+        if (valid.length === 0) { showToast('Add at least one item name first.', 'amber'); return; }
+        const mode = document.getElementById('scan-import-mode').value;
+
+        if (mode === 'kit') {
+          const [first, ...rest] = valid;
+          const kitName = document.getElementById('scan-kit-name').value.trim() || first.name + ' Kit';
+          state.items.unshift({
+            id: uid('kit'),
+            type: 'kit',
+            name: kitName,
+            brand: first.brand || '',
+            model: first.model || '',
+            serialNumber: first.serialNumber || '',
+            category: first.category || 'Camera & Cinema',
+            location: '',
+            condition: first.condition || 'Good',
+            purchasePrice: first.estValue || 0,
+            estValue: first.estValue || 0,
+            qty: 1,
+            purchaseDate: '',
+            url: '',
+            notes: first.notes || 'Created from Photo / Video AI Scan.',
+            photo: scanState.imageDataUrl,
+            updatedAt: Date.now(),
+            accessories: rest.map(r => ({ id: uid('acc'), name: r.name, brand: r.brand || '', model: r.model || '', serialNumber: r.serialNumber || '', estValue: r.estValue || 0, qty: 1, condition: r.condition || 'Good', notes: r.notes || 'Tagged from AI scan' }))
+          });
+          showToast(`Created Multi-Item Kit "${kitName}" with ${rest.length} accessories.`, 'emerald');
+        } else if (mode === 'attach') {
+          const targetId = document.getElementById('scan-kit-target').value;
+          const kit = state.items.find(i => i.id === targetId);
+          if (!kit) { showToast('No existing kit found — choose New Multi-Item Kit.', 'amber'); return; }
+          valid.forEach(r => {
+            kit.accessories.push({ id: uid('acc'), name: r.name, brand: r.brand || '', model: r.model || '', serialNumber: r.serialNumber || '', estValue: r.estValue || 0, qty: 1, condition: 'Good', notes: 'Tagged from scan frame' });
+          });
+          kit.updatedAt = Date.now();
+          state.expandedKits.add(kit.id);
+          showToast(`Attached ${valid.length} item(s) to ${kit.name}.`, 'emerald');
+        } else {
+          valid.forEach(r => {
+            state.items.unshift({
+              id: uid('item'),
+              type: 'single',
+              name: r.name,
+              brand: r.brand || '',
+              model: r.model || '',
+              serialNumber: r.serialNumber || '',
+              category: r.category || 'Other',
+              location: '',
+              condition: r.condition || 'Good',
+              purchasePrice: r.estValue || 0,
+              estValue: r.estValue || 0,
+              qty: 1,
+              purchaseDate: '',
+              url: '',
+              notes: r.notes || 'Created from Photo / Video AI Scan.', 
+              photo: scanState.imageDataUrl,
+              updatedAt: Date.now(),
+              accessories: []
+            });
+          });
+          showToast(`Added ${valid.length} single item card(s).`, 'emerald');
+        }
+
+        scanState.pins = [];
+        renderScanPins();
+        saveState();
+        renderAll();
+        switchTab('catalog');
+      });
+
+      // Missing Info Quick-Fill Save, N/A & Serial Photo OCR
+      document.getElementById('missing-queue-list').addEventListener('change', async e => {
+        if (!e.target.dataset.qfSerialPhoto) return;
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const parent = state.items.find(i => i.id === e.target.dataset.parent);
+        if (!parent) return;
+        const target = e.target.dataset.acc ? parent.accessories.find(a => a.id === e.target.dataset.acc) : parent;
+        if (!target) return;
+        showToast('Reading serial # from photo...', 'slate');
+        try {
+          const res = await readSerialFromPhotoFile(file);
+          if (res.serialNumber) {
+            target.serialNumber = res.serialNumber;
+            if (res.model && !target.model) target.model = res.model;
+            parent.updatedAt = Date.now();
+            saveState();
+            renderAll();
+            showToast(`Updated serial # to ${res.serialNumber}`, 'emerald');
+          } else {
+            showToast('No readable serial # found — try closer or tap N/A.', 'amber');
+          }
+        } catch (err) {
+          showToast(err.message, 'amber');
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('missing-queue-list').addEventListener('click', e => {
+        const naBtn = e.target.closest('[data-qf-serial-na]');
+        if (naBtn) {
+          const parent = state.items.find(i => i.id === naBtn.dataset.parent);
+          if (!parent) return;
+          const target = naBtn.dataset.acc ? parent.accessories.find(a => a.id === naBtn.dataset.acc) : parent;
+          if (!target) return;
+          target.serialNumber = 'N/A';
+          parent.updatedAt = Date.now();
+          saveState();
+          renderAll();
+          showToast(`Marked "${target.name}" serial # as N/A.`, 'emerald');
+          return;
+        }
+        const btn = e.target.closest('[data-qf-save]');
+        if (!btn) return;
+        const parentId = btn.dataset.parent;
+        const accId = btn.dataset.acc;
+        const parent = state.items.find(i => i.id === parentId);
+        if (!parent) return;
+        const target = accId ? parent.accessories.find(a => a.id === accId) : parent;
+        if (!target) return;
+
+        const row = btn.closest('div.bg-white');
+        row.querySelectorAll('[data-qf]').forEach(inp => {
+          const f = inp.dataset.qf;
+          target[f] = f === 'estValue' ? (parseFloat(inp.value) || 0) : inp.value.trim();
+        });
+        parent.updatedAt = Date.now();
+        saveState();
+        renderAll();
+        showToast(`Updated "${target.name}".`, 'emerald');
+      });
+
+      // Inventory & Sheets Events
+      ['inv-title', 'inv-scope', 'inv-expand-kits'].forEach(id => {
+        document.getElementById(id).addEventListener(id === 'inv-title' ? 'input' : 'change', renderInventoryView);
+      });
+
+      document.getElementById('btn-copy-sheets').addEventListener('click', async () => {
+        const tsv = rowsToDelimited(getInventoryRows(), '\t');
+        const ok = await copyTextSafe(tsv);
+        showToast(ok ? 'Copied TSV! Open your Google Sheet and press Ctrl+V / Cmd+V in cell A1.' : 'Could not copy automatically — use Download CSV.', ok ? 'emerald' : 'amber');
+      });
+
+      document.getElementById('btn-download-csv').addEventListener('click', () => {
+        const csv = rowsToDelimited(getInventoryRows(), ',');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = (document.getElementById('inv-title').value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'geargrid-inventory') + '.csv';
+        a.click();
+        showToast('CSV downloaded — import into Google Sheets via File → Import → Upload.', 'emerald');
+      });
+
+      document.getElementById('btn-save-inventory').addEventListener('click', () => {
+        const rows = getInventoryRows();
+        const title = document.getElementById('inv-title').value.trim() || 'Inventory Snapshot';
+        state.savedInventories.unshift({
+          id: uid('inv'),
+          title,
+          date: new Date().toISOString(),
+          rowCount: rows.length,
+          totalValue: rows.reduce((s, r) => s + r.totalValue, 0)
+        });
+        saveState();
+        renderInventoryView();
+        showToast(`Saved snapshot "${title}".`, 'emerald');
+      });
+
+      document.getElementById('saved-inventories-list').addEventListener('click', e => {
+        const btn = e.target.closest('[data-delete-inv]');
+        if (!btn) return;
+        state.savedInventories = state.savedInventories.filter(x => x.id !== btn.dataset.deleteInv);
+        saveState();
+        renderInventoryView();
+      });
+
+      document.getElementById('btn-print-inventory').addEventListener('click', () => window.print());
+
+      document.getElementById('btn-save-webhook-url').addEventListener('click', () => {
+        const url = document.getElementById('sheets-webhook-input').value.trim();
+        state.syncWebhookUrl = url;
+        saveState();
+        renderLinkedSheetUI();
+        showToast(url ? 'Auto-sync Web App URL saved!' : 'Cleared auto-sync URL.', 'emerald');
+      });
+
+      document.getElementById('btn-sync-sheets-now').addEventListener('click', async () => {
+        const webhookUrl = (document.getElementById('sheets-webhook-input').value.trim() || state.syncWebhookUrl || '').trim();
+        const st = document.getElementById('sync-status-line');
+        if (!webhookUrl) {
+          showToast('Paste your Apps Script Web App URL first, or use Copy TSV.', 'amber');
+          document.getElementById('sheets-webhook-input').focus();
+          return;
+        }
+        if (webhookUrl !== state.syncWebhookUrl) {
+          state.syncWebhookUrl = webhookUrl;
+          saveState();
+        }
+        const rows = getInventoryRows();
+        const payload = {
+          reportTitle: document.getElementById('inv-title').value.trim() || 'GearGrid Inventory',
+          syncedAt: new Date().toISOString(),
+          headers: ['Row Type', 'Parent Kit', 'Item Name', 'Brand', 'Model', 'Serial Number', 'Category', 'Location', 'Condition', 'Qty', 'Unit Value', 'Total Value', 'Purchase Price', 'Missing Info', 'Source URL'],
+          rows: rows.map(r => [
+            r.rowType, r.parentKit, r.name, r.brand, r.model, r.serial,
+            r.category, r.location, r.condition, r.qty, r.unitValue,
+            r.totalValue, r.purchasePrice, r.missing, r.url
+          ])
+        };
+        const btn = document.getElementById('btn-sync-sheets-now');
+        btn.disabled = true;
+        st.textContent = `Syncing ${rows.length} row(s) to Google Sheets...`;
+        st.className = 'text-[11px] font-semibold text-brand-700';
+
+        try {
+          const resp = await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          state.lastSyncedAt = new Date().toISOString();
+          saveState();
+          renderLinkedSheetUI();
+          showToast(`Synced ${rows.length} row(s) straight to Google Sheets!`, 'emerald');
+        } catch (err) {
+          // If browser blocks reading cross-origin redirect response, retry with no-cors fire-and-send
+          try {
+            await fetch(webhookUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify(payload)
+            });
+            state.lastSyncedAt = new Date().toISOString();
+            saveState();
+            renderLinkedSheetUI();
+            showToast(`Sent ${rows.length} row(s) to Google Sheets — check your Sheet to confirm!`, 'emerald');
+          } catch (err2) {
+            st.textContent = `Sync failed: ${err2.message}`;
+            st.className = 'text-[11px] font-semibold text-rose-600';
+            showToast(`Sync failed: ${err2.message}`, 'rose');
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+            document.getElementById('btn-save-sheet-url').addEventListener('click', () => {
+        const url = document.getElementById('sheets-url-input').value.trim();
+        state.linkedSheetUrl = url;
+        saveState();
+        renderLinkedSheetUI();
+        showToast(url ? 'Linked Google Sheet URL saved.' : 'Cleared Google Sheet link.', 'emerald');
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({ items: state.items, savedInventories: state.savedInventories, linkedSheetUrl: state.linkedSheetUrl }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'geargrid-backup.json';
+        a.click();
+        showToast('Full JSON backup downloaded.', 'emerald');
+      });
+
+      document.getElementById('input-import-json').addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (Array.isArray(data.items)) {
+              state.items = data.items;
+              if (Array.isArray(data.savedInventories)) state.savedInventories = data.savedInventories;
+              if (data.linkedSheetUrl) state.linkedSheetUrl = data.linkedSheetUrl;
+              saveState();
+              renderAll();
+              showToast(`Restored ${state.items.length} cards from backup.`, 'emerald');
+            }
+          } catch {
+            showToast('Invalid JSON backup file.', 'rose');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+    }
+
+    // Boot
+    loadState();
+    initEvents();
+    switchTab('catalog');
+    renderAll();
+  </script>
+</body>
+</html>
